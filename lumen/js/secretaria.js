@@ -11,6 +11,16 @@
 // VERSAO_SECRETARIA fica no <head> do index.html (o splash usa antes deste arquivo carregar)
 
 const NOVIDADES_SECRETARIA = [
+  { versao: '1.9.0', data: '2026-11-28', itens: [
+    '🚪 Espaços e recursos de cada igreja (portal 0.6.0): em ⚙ Agenda › Paróquia › Matriz e capelas, cada igreja ganhou a lista dos seus espaços (salão, salas, pátio…) e dos seus recursos (cozinha, estacionamento, som externo…). O portal recebe a lista sozinho.',
+    '📅 No evento (aqui e no portal) agora se escolhe a igreja, o espaço (ou a própria igreja), os recursos que vai usar e “até que horas”. Os lugares fora das igrejas continuam como texto, em ⛪ Pastorais e programação.',
+    '🔴 Choques mais certos: mesmo espaço em horários que se cruzam (com a hora do fim; sem ela, 2 horas), o mesmo recurso no mesmo horário (ex.: duas pastorais com a cozinha) e ⛪ evento na própria igreja na hora de uma Missa da Agenda. Aparecem no portal, no 📅 Calendário e no ✅ Aprovar (também no “Ajustar e aprovar”, que agora muda o espaço, os recursos e a hora do fim).',
+    '👥 Evento interno do grupo: a pastoral escolhe se o evento é da paróquia (todos veem, depois de aprovado) ou interno (só quem entra no portal vê). O interno não vira aviso paroquial; outro coordenador o vê só como “Ocupado”, para ninguém marcar em cima.',
+    '🔗 Membros dos grupos: na aba 👥 Membros do portal, cada coordenação copia o link de convite (WhatsApp ou e-mail). Quem entra pelo link pede para ser membro e a própria coordenação aprova, sem passar pela secretaria. O membro vê os eventos da paróquia e os internos do grupo dele, e pode alternar entre ⛪ Paróquia e 👥 o grupo.',
+    '🗓 Agenda por espaços: nova aba 🗓 Espaços no 📆 Calendário pastoral. Uma igreja por vez, com uma coluna para a igreja e uma para cada espaço, por dia (hora a hora) ou por semana: eventos (tracejado = esperando aprovação), Missas da Agenda e 📒 marcações, com 🔴 nos choques. Clique num horário livre para pôr um evento ali.',
+    '🚪 No portal, os coordenadores têm a mesma grade (botão 🚪 na agenda), para achar um horário livre. As marcações vão para lá só como “Ocupado”, sem nomes nem o tipo; a Secretaria manda sozinha as Missas e as marcações dos próximos 90 dias.',
+    'Para usar: abra ⚙ Ajustes › 🌐 Portal e clique em ⬆ Atualizar o portal.',
+  ] },
   { versao: '1.8.0', data: '2026-11-25', itens: [
     '📨 Entregas das pastorais (portal 0.4.0): em 📆 Calendário pastoral › 📨 Entregas, peça algo às pastorais com prazo (ex.: “Planejamento 2027, até 27/11” ou a avaliação do ano), para todas ou só algumas. No portal, cada coordenação entrega na aba 📨 Entregas, escrevendo e/ou mandando um arquivo (PDF, planilha, documento ou foto, até 5 MB), e vê quanto falta para o prazo.',
     '✅ Aqui você vê quem entregou e quem falta (“2 de 3 entregaram”), baixa os arquivos, marca ✔ o que chegou por fora (em papel, por e-mail, na reunião), copia 📋 a cobrança pronta para o grupo dos coordenadores e 🖨 imprime a situação para a reunião. Com o ano do calendário preenchido, aparece quantos eventos cada pastoral já pôs no 📅 calendário daquele ano. 🔒 Fechar para de receber.',

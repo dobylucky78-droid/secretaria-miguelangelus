@@ -156,6 +156,7 @@ const HTML_CAL_PASTORAL = `
     <div data-pt-com hidden>${HTML_LINK_PORTAL}
     <div class="esc-abas" role="tablist">
       <button type="button" data-cp-aba="cal">📅 Calendário</button>
+      <button type="button" data-cp-aba="esp">🗓 Espaços</button>
       <button type="button" data-cp-aba="aprovar">✅ Aprovar <span id="calAprN" class="cp-badge" hidden></span></button>
       <button type="button" data-cp-aba="acesso">🙋 Quem pode mexer</button>
       <button type="button" data-cp-aba="pastorais">⛪ Pastorais e programação</button>
@@ -180,8 +181,10 @@ const HTML_CAL_PASTORAL = `
           <label class="campo">Dia <input type="date" id="calfIni"></label>
           <label class="campo">Até (se for mais de um dia) <input type="date" id="calfFim"></label>
           <label class="campo">Hora <input type="time" id="calfHora"></label>
-          <label class="campo" style="flex:2">Local <input id="calfLocal" maxlength="120" list="calLocais" autocomplete="off"></label>
+          <label class="campo" title="Até quando o espaço fica ocupado (sem ela, contam 2 horas)">Até que horas <input type="time" id="calfHoraFim"></label>
+          <label class="campo" title="👥 interno: só quem entra no portal vê, e não vira aviso paroquial">Quem vê <select id="calfNivel"><option value="paroquia">⛪ Da paróquia (todos)</option><option value="grupo">👥 Interno do grupo</option></select></label>
         </div>
+        <div id="calfLugar" class="cp-lugar"></div>
         <datalist id="calLocais"></datalist>
         <label class="campo">Detalhes <textarea id="calfDesc" maxlength="1000" rows="2"></textarea></label>
         <p id="calfAviso" class="pequeno"></p>
@@ -190,6 +193,18 @@ const HTML_CAL_PASTORAL = `
           <button type="button" id="calfCancelar">Cancelar</button><button type="button" id="calfSalvar" class="primario">Salvar no portal</button></div>
       </div>
       <div id="calLista" class="cp-lista"></div>
+    </div>
+    <div data-cp-painel="esp" hidden>
+      <p class="sutil pequeno" style="margin:0 0 6px">Quem ocupa cada espaço da igreja: os eventos do calendário (tracejado = ⏳ esperando aprovação ou 🔁 pedido de mudança),
+        as celebrações da ⚙ Agenda e as 📒 marcações. No portal, os coordenadores veem a mesma grade, com as marcações só como “Ocupado”.</p>
+      <div class="linha">
+        <label class="campo">Igreja <select id="calEspIgreja"></select></label>
+        <span class="sec-visoes"><button type="button" data-esp-visao="dia">Dia</button><button type="button" data-esp-visao="semana">Semana</button></span>
+        <span class="sec-nav"><button type="button" data-esp-nav="-1" title="Anterior">◀</button><button type="button" data-esp-nav="0">Hoje</button><button type="button" data-esp-nav="1" title="Próximo">▶</button></span>
+        <input type="date" id="calEspData">
+        <b id="calEspPeriodo" class="sec-periodo"></b>
+      </div>
+      <div id="calEspGrade"></div>
     </div>
     <div data-cp-painel="aprovar" hidden>
       <p class="sutil pequeno" style="margin:0 0 6px">O que as coordenações puseram no portal fica ⏳ provisório (só os coordenadores veem) até você aprovar aqui, um a um — por exemplo, na reunião das pastorais.
@@ -209,8 +224,8 @@ const HTML_CAL_PASTORAL = `
       <div class="linha">
         <label class="campo" style="flex:2">Pastorais e movimentos (um por linha; a “Paróquia (secretaria)” já vem sempre)
           <textarea id="ptPastorais" rows="8" spellcheck="false" placeholder="Catequese&#10;ECC&#10;Pastoral do Batismo"></textarea></label>
-        <label class="campo" style="flex:1.4">Espaços da paróquia (um por linha): no portal viram a lista do campo Local, e o mesmo espaço no mesmo horário aparece como 🔴 choque de sala
-          <textarea id="ptLocais" rows="8" spellcheck="false" placeholder="Igreja matriz&#10;Salão paroquial&#10;Sala São Pedro&#10;Capela Nossa Senhora de Fátima"></textarea></label>
+        <label class="campo" style="flex:1.4">Outros lugares, fora das igrejas (um por linha). Os espaços e recursos de cada igreja ficam em ⚙ Agenda › Paróquia › Matriz e capelas. No mesmo lugar e horário, aparece 🔴 choque de sala
+          <textarea id="ptLocais" rows="8" spellcheck="false" placeholder="Casa paroquial&#10;Colégio vizinho&#10;Sítio do retiro"></textarea></label>
         <div style="display:flex;flex-direction:column;gap:6px">
           <button type="button" id="ptPastSalvar">💾 Salvar as pastorais e os espaços</button>
           <button type="button" id="ptAgImportar" title="Um arquivo .json com a programação (ex.: o calendário do ano da paróquia); o que já está lá não se repete">📥 Trazer uma programação…</button>
@@ -340,6 +355,9 @@ const chkPastoraisPortal = (u, pedida = '') => `<span class="esc-pt-funcs">${pas
   return `<label class="esc-chk"><input type="checkbox" data-pt-p="${esc(p.id)}"${sim ? ' checked' : ''}> ${esc(p.nome)}</label>`;
 }).join('')}<label class="esc-chk" title="Muda qualquer evento da agenda, inclusive os da paróquia"><input type="checkbox" data-pt-adm${u.admin ? ' checked' : ''}> <b>muda tudo</b></label></span>`;
 
+// (1.9.0) 👥 membro de quais grupos (aprovado pela coordenação do grupo, no portal)
+const membroDeTxt = u => { const g = Object.keys(u.membros || {}).filter(p => u.membros[p].situacao === 'ativo').map(p => (pastoraisPortal().find(x => x.id === p) || {}).nome || p);
+  return g.length ? `<br><small class="sutil">👥 membro de ${esc(g.join(', '))}</small>` : ''; };
 // (1.7.1) cada card aprova a sua parte: 'escala' (📋 Escalas) ou 'calendario' (📆 Calendário pastoral)
 const querPortal = (u, area) => !Array.isArray(u.pedido?.quer) || u.pedido.quer.includes(area);   // pedidos antigos: os dois
 const temAreaPortal = (u, area) => area === 'escala' ? (u.funcoes || []).length > 0 : (u.pastorais || []).length > 0 || !!u.admin;
@@ -348,20 +366,23 @@ function renderUsuariosPortal(area) {
   if (!$(elPed)) return;
   const us = Portal.usuarios || [];
   const chk = (u, pedida) => esc_ ? chkFuncoesPortal(pedida === undefined ? u.funcoes || [] : [], pedida) : chkPastoraisPortal(u, pedida);
-  const pend = us.filter(u => u.situacao === 'pendente' && querPortal(u, area));
+  // (1.9.0) quem pediu pelo convite de um grupo espera a coordenação do grupo, não a secretaria
+  const porConvite = us.filter(u => u.situacao === 'pendente' && u.pedido?.convite);
+  const pend = us.filter(u => u.situacao === 'pendente' && !u.pedido?.convite && querPortal(u, area));
   // quem já entra: primeiro quem tem acesso a esta parte; depois quem pediu e ainda não tem; depois o resto
   const outros = us.filter(u => u.situacao === 'ativo' || u.situacao === 'desativado')
     .map(u => ({ u, ord: temAreaPortal(u, area) ? 0 : querPortal(u, area) && Array.isArray(u.pedido?.quer) ? 1 : 2 }))
     .sort((a, b) => a.ord - b.ord || a.u.nome.localeCompare(b.u.nome, 'pt-BR'));
-  $(elPed).innerHTML = !pend.length ? '<p class="sutil pequeno">Nenhum pedido esperando.</p>'
+  const notaConvite = !esc_ && porConvite.length ? `<p class="sutil pequeno">👥 ${porConvite.length} pessoa(s) pediram para entrar num grupo pelo link de convite: quem aprova é a coordenação do grupo, no portal (aba 👥 Membros).</p>` : '';
+  $(elPed).innerHTML = notaConvite + (!pend.length ? '<p class="sutil pequeno">Nenhum pedido esperando.</p>'
     : `<table class="esc-tab"><thead><tr><th>Nome</th><th>E-mail</th><th>Pediu</th><th>${esc_ ? 'Pode mudar a escala de' : 'Pode pôr eventos de'}</th><th></th></tr></thead><tbody>${pend.map(u => `
       <tr data-pt-id="${esc(u.id)}" data-pt-area="${area}"><td><b>${esc(u.nome)}</b><br><small class="sutil">${esc(quandoBR(u.criado))}</small></td><td>${esc(u.email)}</td>
         <td>${esc(u.pedido?.funcao || '')}${Array.isArray(u.pedido?.quer) && u.pedido.quer.length > 1 ? '<br><small class="sutil">(escala e calendário)</small>' : ''}${u.pedido?.recado ? `<br><small class="sutil">“${esc(u.pedido.recado)}”</small>` : ''}</td>
         <td>${chk(u, u.pedido?.funcao || '')}</td>
-        <td class="esc-acoes"><button type="button" class="primario" data-pt="aprovar">✔ Aprovar</button><button type="button" class="perigo" data-pt="recusar" title="Recusa o acesso ao portal">Recusar</button></td></tr>`).join('')}</tbody></table>`;
+        <td class="esc-acoes"><button type="button" class="primario" data-pt="aprovar">✔ Aprovar</button><button type="button" class="perigo" data-pt="recusar" title="Recusa o acesso ao portal">Recusar</button></td></tr>`).join('')}</tbody></table>`);
   $(elUs).innerHTML = !outros.length ? '<p class="sutil pequeno">Ninguém ainda.</p>'
     : `<table class="esc-tab"><thead><tr><th>Nome</th><th>E-mail</th><th>${esc_ ? 'Pode mudar a escala de' : 'Pode pôr e mudar eventos de'}</th><th>Último acesso</th><th></th></tr></thead><tbody>${outros.map(({ u, ord }) => `
-      <tr data-pt-id="${esc(u.id)}" data-pt-area="${area}" class="${u.situacao === 'desativado' ? 'esc-pt-off' : ''} ${ord === 2 ? 'esc-pt-sem-area' : ''}"><td><b>${esc(u.nome)}</b>${u.situacao === 'desativado' ? '<br><small class="sutil">⏸ desativado</small>' : ''}${u.trocarSenha ? '<br><small class="sutil">senha provisória</small>' : ''}${ord === 1 ? '<br><small class="esc-pt-pediu">🙋 pediu acesso a esta parte</small>' : ''}</td><td>${esc(u.email)}</td>
+      <tr data-pt-id="${esc(u.id)}" data-pt-area="${area}" class="${u.situacao === 'desativado' ? 'esc-pt-off' : ''} ${ord === 2 ? 'esc-pt-sem-area' : ''}"><td><b>${esc(u.nome)}</b>${u.situacao === 'desativado' ? '<br><small class="sutil">⏸ desativado</small>' : ''}${u.trocarSenha ? '<br><small class="sutil">senha provisória</small>' : ''}${ord === 1 ? '<br><small class="esc-pt-pediu">🙋 pediu acesso a esta parte</small>' : ''}${membroDeTxt(u)}</td><td>${esc(u.email)}</td>
         <td>${chk(u)} <button type="button" data-pt="funcoes" class="pequeno">Salvar</button></td>
         <td>${u.ultimo ? esc(quandoBR(u.ultimo)) : '<span class="sutil">nunca</span>'}</td>
         <td class="esc-acoes"><button type="button" data-pt="zerarSenha" title="Cria uma senha provisória para a pessoa entrar e escolher outra">🔑 Senha provisória</button>
@@ -412,6 +433,7 @@ const cfgParaPortal = brasao => ({ paroquia: Agenda.dados.paroquia?.nome || '', 
   funcoes: funcoesEsc().map(f => ({ id: f.id, nome: f.nome })), agendaAberta: Esc.portal?.agendaAberta !== false,
   ...(Array.isArray(Esc.portal?.pastorais) ? { pastorais: Esc.portal.pastorais } : {}),    // sem lista aqui: não apaga a do portal
   ...(Array.isArray(Esc.portal?.locais) ? { locais: Esc.portal.locais } : {}),             // (1.8.0) espaços da paróquia
+  igrejas: igrejasParaPortal(),                                                            // (1.9.0) igrejas com espaços e recursos
   ...(Esc.portal?.jubileu ? { jubileu: Esc.portal.jubileu } : {}),                         // (1.8.0) 🚶 Ano Jubilar
   ...(typeof Esc.portal?.logo2 === 'string' ? { logo2: Esc.portal.logo2 } : {}) });
 
@@ -446,6 +468,21 @@ function pastoraisDoTexto(txt) {
     out.push({ id, nome });
   }
   return out;
+}
+// (1.9.0) matriz e capelas da Agenda (⚙ Agenda › Paróquia), com os 🚪 espaços e os 🧰 recursos de cada uma
+const nomeIgrejaCP = l => [l.tipo && l.tipo !== 'Outro' ? l.tipo : '', l.nome].filter(Boolean).join(' ');
+const igrejasParaPortal = () => [...Agenda.dados.locais]
+  .sort((a, b) => TIPOS_LOCAL.indexOf(a.tipo) - TIPOS_LOCAL.indexOf(b.tipo) || a.nome.localeCompare(b.nome, 'pt-BR'))
+  .map(l => ({ id: l.id, nome: nomeIgrejaCP(l), espacos: (l.espacos || []).map(x => ({ id: x.id, nome: x.nome })), recursos: (l.recursos || []).map(x => ({ id: x.id, nome: x.nome })) }));
+const igrejaCP = id => igrejasParaPortal().find(g => g.id === id) || null;
+const recursosTxtCP = e => (e.recursos || []).map(r => ((igrejaCP(e.igreja)?.recursos || []).find(x => x.id === r) || {}).nome || r).join(', ');
+const horaTxtCP = e => e.hora ? e.hora + (e.horaFim ? ' às ' + e.horaFim : '') : '';
+// mudou a matriz, uma capela, um espaço ou um recurso na Agenda: o portal recebe a lista nova (se já existe)
+let timerIgrejasPortal = 0;
+function igrejasMudaramPortal() {
+  if (!Esc.portal?.url || !Esc.portal?.chave) return;
+  clearTimeout(timerIgrejasPortal);
+  timerIgrejasPortal = setTimeout(() => chamarPortal('configurar', cfgParaPortal()).catch(e => toast('⚠ Portal: ' + e.message)), 1500);
 }
 // (1.8.0) espaços da paróquia (salão, salas, igreja, capelas): um por linha, sem repetir
 const locaisPortal = () => Array.isArray(Esc.portal?.locais) ? Esc.portal.locais : [];
@@ -859,6 +896,7 @@ async function carregarCalPastoral() {
   } catch (e) { CP.dados = null; if (lista) lista.innerHTML = `<p class="pequeno">⚠ ${esc(e.message)}</p>`; return; }
   renderCalPastoral();
   atualizarAvisosCP().catch(e => console.warn('avisos do calendário', e));
+  enviarOcupacoesCP(true);
 }
 
 // ---------------------------------------------------------------- (1.7.4) 📢 avisos paroquiais automáticos
@@ -881,7 +919,8 @@ function avisosDesejadosCP(eventos) {
   if (!c.ligado) return [];
   const hoje = hojeIso(), dias = Math.max(1, Math.min(120, +c.dias || 21));
   const aMao = new Set(AvPar.lista.filter(a => !a.auto && a.ligadoId).map(a => a.ligadoId));
-  return eventos.filter(e => !e.situacao && e.origem !== 'reu' && e.ini && (e.fim || e.ini) >= hoje && !c.fora.includes(e.id) && !c.pastoraisFora.includes(e.pastoral))
+  // (1.9.0) os 👥 internos de um grupo não viram aviso paroquial
+  return eventos.filter(e => !e.situacao && e.origem !== 'reu' && e.nivel !== 'grupo' && e.ini && (e.fim || e.ini) >= hoje && !c.fora.includes(e.id) && !c.pastoraisFora.includes(e.pastoral))
     .filter(e => !(e.origem === 'sec' && aMao.has(e.id.replace(/^sec-/, ''))))
     .map(e => {
       const ini = deIso(e.ini); ini.setDate(ini.getDate() - dias);
@@ -960,6 +999,7 @@ function renderCalPastoral() {
   const n = pendentesCP().length;
   $('#calAprN').hidden = !n; $('#calAprN').textContent = n;
   if (CP.aba === 'cal') renderCpLista();
+  if (CP.aba === 'esp') renderCpEsp();
   if (CP.aba === 'aprovar') renderCpAprovar();
   if (CP.aba === 'rel') renderCpRel();
   if (CP.aba === 'pastorais') renderAvisosCfgCP();
@@ -971,6 +1011,7 @@ function renderCalPastoral() {
 function botaoAvisoCP(e) {
   const c = cfgAvisosCP();
   if (!c.ligado || e.situacao || e.origem === 'reu' || (e.fim || e.ini) < hojeIso()) return '';   // reunião não vira aviso
+  if (e.nivel === 'grupo') return '<span class="sutil pequeno" title="Interno do grupo: não vira aviso paroquial">👥</span> ';
   if (c.pastoraisFora.includes(e.pastoral)) return '<span class="sutil pequeno" title="Esta pastoral está desmarcada em ⛪ Pastorais e programação › 📢 Avisos automáticos">🔕</span> ';
   const fora = c.fora.includes(e.id);
   return fora ? '<button type="button" data-cp-av="nao" title="Este evento NÃO vai para os avisos paroquiais. Clique para voltar a avisar.">🔕</button> '
@@ -982,31 +1023,67 @@ function botaoAvisoCP(e) {
 const pendentesCP = () => (CP.dados?.eventos || []).filter(e => e.situacao === 'provisorio' || e.pedido)
   .sort((a, b) => ((a.pedido && !a.pedido.cancelar ? a.pedido.ini : a.ini) || '').localeCompare((b.pedido && !b.pedido.cancelar ? b.pedido.ini : b.ini) || '')
     || nomeCP(a.pastoral).localeCompare(nomeCP(b.pastoral), 'pt-BR'));
-const quandoCP = q => `${periodoCP(q)}${q.hora ? ', ' + esc(q.hora) : ''}${q.local ? ' · ' + esc(q.local) : ''}`;
+const quandoCP = q => `${periodoCP(q)}${q.hora ? ', ' + esc(horaTxtCP(q)) : ''}${q.local ? ' · ' + esc(q.local) : ''}`;
 // (1.8.0) 🔴 choque de sala: o mesmo local (sem contar acento e maiúscula) em dias que se cruzam e com menos de 2 horas entre
 // os começos; sem hora num dos dois, conta o dia inteiro. (A mesma regra está no Portal.html.)
+// (1.9.0) a sala é a igreja + o espaço ('' = a própria igreja); sem igreja, o texto do local. O horário vai da hora até a
+// "hora do fim" (sem ela, 2 horas). Recurso: a mesma igreja, horários que se cruzam e um recurso igual (ex.: cozinha).
 const normLocalCP = s => semAcento(String(s || '')).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const minutosCP = h => /^\d{2}:\d{2}$/.test(h || '') ? +h.slice(0, 2) * 60 + +h.slice(3, 5) : null;
-function mesmaSalaCP(a, b) {
-  const la = normLocalCP(a.local);
-  if (!la || la !== normLocalCP(b.local) || !(a.ini <= (b.fim || b.ini) && (a.fim || a.ini) >= b.ini)) return false;
+// a lista de igrejas é lida muitas vezes ao comparar todos os eventos dois a dois: guarda por 1 segundo
+let igCacheCP = null, igCacheT = 0;
+const igrejasRapidoCP = () => { if (!igCacheCP || Date.now() - igCacheT > 1000) { igCacheCP = igrejasParaPortal(); igCacheT = Date.now(); } return igCacheCP; };
+// os eventos de antes (só com o texto do local): "Salão paroquial" é o espaço com esse nome, "Matriz São José" é a igreja
+function salaDeCP(e) {
+  if (e.igreja) return 'i:' + e.igreja + '|' + (e.espaco || '');
+  const t = normLocalCP(e.local);
+  if (!t) return '';
+  for (const g of igrejasRapidoCP()) {
+    if (normLocalCP(g.nome) === t) return 'i:' + g.id + '|';
+    const s = g.espacos.find(x => normLocalCP(x.nome) === t);
+    if (s) return 'i:' + g.id + '|' + s.id;
+  }
+  return 't:' + t;
+}
+const diasCruzamCP = (a, b) => a.ini <= (b.fim || b.ini) && (a.fim || a.ini) >= b.ini;
+function horasCruzamCP(a, b) {
   const ha = minutosCP(a.hora), hb = minutosCP(b.hora);
-  return ha == null || hb == null || Math.abs(ha - hb) < 120;
+  if (ha == null || hb == null || a.fim || b.fim) return true;
+  const fa = minutosCP(a.horaFim) || ha + 120, fb = minutosCP(b.horaFim) || hb + 120;
+  return ha < fb && hb < fa;
+}
+const mesmaSalaCP = (a, b) => !!salaDeCP(a) && salaDeCP(a) === salaDeCP(b) && diasCruzamCP(a, b) && horasCruzamCP(a, b);
+const recursosIguaisCP = (a, b) => a.igreja && a.igreja === b.igreja && diasCruzamCP(a, b) && horasCruzamCP(a, b)
+  ? (a.recursos || []).filter(r => (b.recursos || []).includes(r)) : [];
+// as celebrações da Agenda (Missas, batizados…) na própria igreja (sem espaço), com 1h30 cada
+const MIN_CELEBRACAO_CP = 90;
+function celebracoesNaIgrejaCP(q) {
+  if (!q.igreja || q.espaco) return [];
+  const out = [];
+  for (let d = q.ini; d && d <= (q.fim || q.ini) && out.length < 10; d = isoData(new Date(deIso(d).getTime() + 864e5)))
+    for (const o of ocorrencias(deIso(d))) {
+      if (o.cancelada || o.localId !== q.igreja || !o.hora) continue;
+      const h = minutosCP(o.hora), fim = h + MIN_CELEBRACAO_CP, f = String(Math.floor(fim / 60) % 24).padStart(2, '0') + ':' + String(fim % 60).padStart(2, '0');
+      if (horasCruzamCP({ ini: d, hora: q.fim ? '' : q.hora, horaFim: q.horaFim }, { ini: d, hora: o.hora, horaFim: f })) out.push({ ...o, iso: d });
+    }
+  return out;
 }
 // o que mais está marcado nesses dias, aprovado ou esperando: sala = mesmo local e horário (qualquer pastoral);
-// dia = outras pastorais no mesmo dia, em outro lugar
+// rec = outro evento com o mesmo recurso; cel = Missa (ou outra celebração) na igreja; dia = outras pastorais no mesmo dia
 function conflitosCP(ev, q) {
-  const fim = q.fim || q.ini, sala = [], dia = [];
+  const fim = q.fim || q.ini, sala = [], rec = [], dia = [];
   for (const e of CP.dados?.eventos || []) {
     if (e.id === ev.id || e.situacao === 'recusado' || !(e.ini <= fim && (e.fim || e.ini) >= q.ini)) continue;
-    if (mesmaSalaCP(q, e)) sala.push(e); else if (e.pastoral !== ev.pastoral) dia.push(e);
+    const r = recursosIguaisCP(q, e);
+    if (mesmaSalaCP(q, e)) sala.push(e); else if (r.length) rec.push({ e, r }); else if (e.pastoral !== ev.pastoral) dia.push(e);
   }
-  return { sala: sala.slice(0, 10), dia: dia.slice(0, 10) };
+  return { sala: sala.slice(0, 10), rec: rec.slice(0, 10), cel: celebracoesNaIgrejaCP(q), dia: dia.slice(0, 10) };
 }
-// eventos (não recusados) que dividem o local e o horário com outro
+// eventos (não recusados) que dividem o local (ou um recurso) e o horário com outro
 function idsChoqueSalaCP() {
-  const evs = (CP.dados?.eventos || []).filter(e => e.situacao !== 'recusado' && e.local), ids = new Set();
-  for (let i = 0; i < evs.length; i++) for (let j = i + 1; j < evs.length; j++) if (mesmaSalaCP(evs[i], evs[j])) { ids.add(evs[i].id); ids.add(evs[j].id); }
+  const evs = (CP.dados?.eventos || []).filter(e => e.situacao !== 'recusado' && (e.local || e.igreja)), ids = new Set();
+  for (let i = 0; i < evs.length; i++) for (let j = i + 1; j < evs.length; j++)
+    if (mesmaSalaCP(evs[i], evs[j]) || recursosIguaisCP(evs[i], evs[j]).length) { ids.add(evs[i].id); ids.add(evs[j].id); }
   return ids;
 }
 function renderCpAprovar() {
@@ -1030,9 +1107,11 @@ function renderCpAprovar() {
         <small class="sutil"> · pedido por ${esc((p || ev).porNome || ev.autorNome || '—')}${(p || ev).em ? ', ' + esc(quandoBR((p || ev).em)) : ''}</small></div>
       ${tipo === 'mudar' ? `<table class="esc-tab cp-apr-tab"><thead><tr><th></th><th>Como está (aprovado)</th><th>Como pediram</th></tr></thead><tbody>
           <tr><th>Dia</th><td>${esc(periodoCP(ev))}</td><td${dif('ini') || dif('fim')}>${esc(periodoCP(p))}</td></tr>
-          <tr><th>Hora</th><td>${esc(ev.hora || '—')}</td><td${dif('hora')}>${esc(p.hora || '—')}</td></tr>
-          <tr><th>Local</th><td>${esc(ev.local || '—')}</td><td${dif('local')}>${esc(p.local || '—')}</td></tr></tbody></table>`
-        : `<div class="cp-apr-quando">📅 ${quandoCP(ev)}</div>`}
+          <tr><th>Hora</th><td>${esc(horaTxtCP(ev) || '—')}</td><td${dif('hora') || dif('horaFim')}>${esc(horaTxtCP(p) || '—')}</td></tr>
+          <tr><th>Local</th><td>${esc(ev.local || '—')}</td><td${dif('local')}>${esc(p.local || '—')}</td></tr>
+          ${ev.recursos?.length || p.recursos?.length ? `<tr><th>Recursos</th><td>${esc(recursosTxtCP(ev) || '—')}</td><td${dif('recursos')}>${esc(recursosTxtCP(p) || '—')}</td></tr>` : ''}</tbody></table>`
+        : `<div class="cp-apr-quando">📅 ${quandoCP(ev)}${recursosTxtCP(ev) ? `<br>🧰 Vai usar: ${esc(recursosTxtCP(ev))}` : ''}</div>`}
+      ${ev.nivel === 'grupo' ? '<div class="pequeno">👥 <b>Interno do grupo</b>: depois de aprovado, só quem entra no portal vê (não vira aviso paroquial).</div>' : ''}
       ${ev.desc ? `<div class="cp-apr-desc">${esc(ev.desc)}</div>` : ''}
       ${CP.aprEd === ev.id ? `<div class="cp-apr-aj">
         <div class="cp-apr-tipo">Ajustar antes de aprovar (a pastoral vê o que ela pediu e como ficou)</div>
@@ -1041,8 +1120,8 @@ function renderCpAprovar() {
           <label class="campo">Dia <input type="date" id="calAjIni" value="${esc(q.ini)}"></label>
           <label class="campo">Até <input type="date" id="calAjFim" value="${esc(q.fim || '')}"></label>
           <label class="campo">Hora <input type="time" id="calAjHora" value="${esc(q.hora || '')}"></label>
-          <label class="campo" style="flex:2">Local <input id="calAjLocal" maxlength="120" value="${esc(q.local || '')}" list="calLocais" autocomplete="off"></label>
-        </div></div>` : ''}
+          <label class="campo">Até que horas <input type="time" id="calAjHoraFim" value="${esc(q.horaFim || '')}"></label>
+        </div>${htmlLugarCP('calAj', q)}</div>` : ''}
       <div id="calAprConf">${outros ? htmlConflitosCP(outros) : ''}</div>
       ${CP.aprEd === ev.id ? `<div class="linha"><button type="button" data-apr="ajcancelar">Cancelar o ajuste</button><span class="espaco"></span>
           <button type="button" data-apr="ajsim" class="primario">✅ Aprovar com o ajuste</button></div>`
@@ -1054,15 +1133,19 @@ function renderCpAprovar() {
     </div>
     <details class="cp-apr-todos"><summary>Todos os ${lista.length} esperando</summary><ol>${lista.map(e => `<li><button type="button" class="link" data-apr-id="${esc(e.id)}">${e.id === ev.id ? '▶ ' : ''}${e.pedido ? (e.pedido.cancelar ? '🗑 ' : '🔁 ') : '⏳ '}${esc(e.titulo)}</button>
       <small class="sutil">${esc(nomeCP(e.pastoral))} · ${quandoCP(e.pedido && !e.pedido.cancelar ? e.pedido : e)}</small></li>`).join('')}</ol></details>`;
+  if (CP.aprEd === ev.id) ligarLugarCP('calAj', q, conflitosAjusteCP);
 }
-const itemConfCP = o => `<b>${esc(o.titulo)}</b> (${esc(nomeCP(o.pastoral))}${o.hora ? ', ' + esc(o.hora) : ''}${o.local ? ', ' + esc(o.local) : ''}${o.situacao === 'provisorio' ? ', ⏳ esperando' : ''})`;
+const itemConfCP = o => `<b>${esc(o.titulo)}</b> (${esc(nomeCP(o.pastoral))}${o.hora ? ', ' + esc(horaTxtCP(o)) : ''}${o.local ? ', ' + esc(o.local) : ''}${o.situacao === 'provisorio' ? ', ⏳ esperando' : ''})`;
 const htmlConflitosCP = c => (c.sala.length ? `<div class="cp-apr-sala">🔴 <b>Choque de sala</b>: o mesmo local no mesmo horário que ${c.sala.map(itemConfCP).join('; ')}. Ajuste o horário ou o local, ou combine com a outra pastoral.</div>` : '')
+  + (c.rec?.length ? `<div class="cp-apr-sala">🔴 <b>Recurso já reservado</b> no mesmo horário: ${c.rec.map(x => `${esc(x.r.map(id => ((igrejaCP(x.e.igreja)?.recursos || []).find(r => r.id === id) || {}).nome || id).join(', '))} — ${itemConfCP(x.e)}`).join('; ')}.</div>` : '')
+  + (c.cel?.length ? `<div class="cp-apr-sala">⛪ <b>Celebração na igreja</b> nesse horário: ${c.cel.map(o => `<b>${esc(o.texto)}</b> (${esc(diaCurtoCP(o.iso))}, ${esc(o.hora)})`).join('; ')}.</div>` : '')
   + (c.dia.length ? `<div class="cp-apr-conf">⚠ Nesses dias também (em outro lugar ou horário): ${c.dia.map(itemConfCP).join('; ')}</div>` : '')
-  + (!c.sala.length && !c.dia.length ? '<div class="sutil pequeno">Nenhuma outra pastoral marcou nada nesses dias.</div>' : '');
+  + (!c.sala.length && !c.rec?.length && !c.cel?.length && !c.dia.length ? '<div class="sutil pequeno">Nenhuma outra pastoral marcou nada nesses dias.</div>' : '');
 // ✏ enquanto ajusta a data, a hora ou o local, os conflitos acompanham
 function conflitosAjusteCP() {
   const ev = pendentesCP().find(e => e.id === CP.apr), ini = $('#calAjIni')?.value;
-  if (ev && ini) $('#calAprConf').innerHTML = htmlConflitosCP(conflitosCP(ev, { ini, fim: $('#calAjFim').value > ini ? $('#calAjFim').value : '', hora: $('#calAjHora').value, local: $('#calAjLocal').value }));
+  if (ev && ini) $('#calAprConf').innerHTML = htmlConflitosCP(conflitosCP(ev, { ini, fim: $('#calAjFim').value > ini ? $('#calAjFim').value : '', hora: $('#calAjHora').value,
+    horaFim: $('#calAjHoraFim').value, ...lerLugarCP('calAj') }));
 }
 async function decidirCP(aprovar, ajuste) {
   const ev = pendentesCP().find(e => e.id === CP.apr);
@@ -1096,10 +1179,178 @@ function renderCpLista() {
   $('#calLista').innerHTML = topo + (!evs.length ? `<p class="sutil">Nada marcado em ${nomeMesCP(CP.mes)}${CP.filtro === '_jub' ? ' como peregrinação' : CP.filtro ? ' para esta pastoral' : ''}.</p>`
     : `<table class="esc-tab cp-tab"><thead><tr><th>Dia</th><th>Hora</th><th>Evento</th><th>Pastoral</th><th>Local</th><th>Quem pôs</th><th></th></tr></thead><tbody>${evs.map(e => `
       <tr data-cp-id="${esc(e.id)}" class="${e.situacao === 'recusado' ? 'cp-recus' : e.situacao === 'provisorio' ? 'cp-prov' : ''}"><td class="cp-dia">${esc(periodoCP(e))}${sala.has(e.id) ? ' <span title="Choque de sala: outro evento no mesmo local e horário">🔴</span>' : porDia[e.ini]?.size > 1 ? ' <span title="Mais de uma pastoral neste dia">⚠</span>' : ''}</td>
-        <td>${esc(e.hora || '')}</td><td><b>${marcaCP(e)}${e.origem === 'sec' ? '🎉 ' : e.origem === 'reu' ? '🤝 ' : ''}${e.jubilar ? '<span title="Peregrinação do Ano Jubilar">🚶</span> ' : ''}${esc(e.titulo)}</b>${esperaCP(e)}${e.desc ?`<br><small class="sutil">${esc(e.desc.slice(0, 140))}${e.desc.length > 140 ? '…' : ''}</small>` : ''}</td>
-        <td><span class="cp-cor" style="background:${corCP(e.pastoral)}"></span>${esc(nomeCP(e.pastoral))}</td><td>${esc(e.local || '')}</td>
+        <td>${esc(horaTxtCP(e))}</td><td><b>${marcaCP(e)}${e.origem === 'sec' ? '🎉 ' : e.origem === 'reu' ? '🤝 ' : ''}${e.jubilar ? '<span title="Peregrinação do Ano Jubilar">🚶</span> ' : ''}${e.nivel === 'grupo' ? '<span title="Interno do grupo: só quem entra no portal vê">👥</span> ' : ''}${esc(e.titulo)}</b>${esperaCP(e)}${e.desc ?`<br><small class="sutil">${esc(e.desc.slice(0, 140))}${e.desc.length > 140 ? '…' : ''}</small>` : ''}</td>
+        <td><span class="cp-cor" style="background:${corCP(e.pastoral)}"></span>${esc(nomeCP(e.pastoral))}</td><td>${esc(e.local || '')}${recursosTxtCP(e) ? `<br><small class="sutil">🧰 ${esc(recursosTxtCP(e))}</small>` : ''}</td>
         <td><small class="sutil">${esc(e.porNome || e.autorNome || '')}</small></td>
         <td class="esc-acoes">${botaoAvisoCP(e)}${e.situacao === 'provisorio' || e.pedido ? '<button type="button" data-cp-apr class="primario" title="Abrir na aba ✅ Aprovar">✅ Ver</button> ' : ''}${e.origem === 'sec' ? '<button type="button" data-cp-sec title="Este vem dos 🎉 Eventos com QR code: mude por lá">🎉 Mudar em Eventos</button>' : e.origem === 'reu' ? '<button type="button" data-cp-reu title="Esta reunião vem da aba 🤝 Reuniões: mude por lá">🤝 Mudar em Reuniões</button>' : '<button type="button" data-cp-ed>Mudar</button>'}</td></tr>`).join('')}</tbody></table>`);
+}
+
+// (1.9.0) 📍 lugar: igreja → espaço → recursos dela; "Outro lugar…" = o texto livre (com a lista dos outros lugares)
+// pref = prefixo dos ids ('calf' no formulário, 'calAj' no ajuste da aprovação)
+// ---------------------------------------------------------------- (1.9.0) 🗓 agenda por espaços
+// Uma igreja por vez: as colunas são a própria igreja e cada espaço dela. Ocupam: os eventos do calendário (tracejado =
+// ⏳ esperando aprovação ou 🔁 pedido de mudança), as celebrações da ⚙ Agenda (na própria igreja, 1h30) e as 📒 marcações
+// (batizado, casamento…; a Missa de 7º dia já está dentro da Missa). Dia = grade por hora; semana = espaço × dia.
+// O mesmo desenho está no Portal.html (lá, as marcações vêm só como "Ocupado", mandadas por enviarOcupacoesCP).
+CP.esp = { igreja: '', visao: 'dia', ref: '' };
+const hhmmCP = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const somaDiasCP = (iso, n) => isoData(new Date(deIso(iso).getTime() + n * 864e5 + 3600e3));   // +1h: horário de verão não volta um dia
+function marcacoesDoDiaCP(igreja, iso) {
+  if (typeof Marc === 'undefined') return [];
+  return Marc.lista.filter(m => m.localId === igreja && m.data === iso && m.situacao !== 'cancelada' && m.hora && m.tipo !== '7dia').map(m => {
+    const t = tipoMarc(m.tipo), ini = minutosCP(m.hora);
+    return { col: '', ini, fim: minutosCP(m.horaFim) > ini ? minutosCP(m.horaFim) : ini + t[3], tipo: 'marc', titulo: `${t[2]} ${t[1]}`,
+      sub: (m.nomes || '').split('\n')[0], prov: m.situacao === 'pre' };
+  });
+}
+function celebracoesDoDiaCP(igreja, iso) {
+  return ocorrencias(deIso(iso)).filter(o => !o.cancelada && o.localId === igreja && o.hora)
+    .map(o => ({ col: '', ini: minutosCP(o.hora), fim: minutosCP(o.hora) + MIN_CELEBRACAO_CP, tipo: 'missa', titulo: o.texto, missa: ehMissa(o.tipo) }));
+}
+function ocupantesCP(igreja, iso, choques) {
+  const g = igrejaCP(igreja), out = [], pre = 'i:' + igreja + '|';
+  if (!g) return out;
+  const doEvento = (e, q, extra) => {
+    const sala = salaDeCP(q);
+    if (!sala.startsWith(pre) || !diasCruzamCP({ ini: iso }, q)) return;
+    const h = minutosCP(q.hora), inteiro = h == null || !!q.fim;
+    out.push({ col: sala.slice(pre.length), inteiro, ini: inteiro ? null : h, fim: inteiro ? null : (minutosCP(q.horaFim) > h ? minutosCP(q.horaFim) : h + 120),
+      tipo: 'ev', id: e.id, titulo: e.titulo, sub: nomeCP(e.pastoral), cor: corCP(e.pastoral), grupo: e.nivel === 'grupo',
+      recursos: (q.recursos || []).map(r => (g.recursos.find(x => x.id === r) || {}).nome || r),
+      choque: choques.has(e.id) || celebracoesNaIgrejaCP({ ...q, igreja, espaco: sala.slice(pre.length) }).length > 0, ...extra });   // (eventos antigos: igreja pelo nome do local)
+  };
+  for (const e of CP.dados?.eventos || []) {
+    if (e.situacao === 'recusado') continue;
+    doEvento(e, e, { prov: e.situacao === 'provisorio' });
+    if (e.pedido && !e.pedido.cancelar) doEvento(e, { ...e, ...e.pedido }, { prov: true, pedido: true });
+  }
+  return out.concat(celebracoesDoDiaCP(igreja, iso), marcacoesDoDiaCP(igreja, iso));
+}
+// faixas lado a lado quando dois se cruzam na mesma coluna
+// (cada grupo de itens que se cruzam divide a largura só entre eles)
+function faixasCP(itens) {
+  let fins = [], grupo = [], fimGrupo = -1;
+  const fecha = () => { grupo.forEach(i => i.faixas = fins.length); fins = []; grupo = []; };
+  for (const i of itens.sort((a, b) => a.ini - b.ini || b.fim - a.fim)) {
+    if (i.ini >= fimGrupo) fecha();
+    let f = fins.findIndex(x => x <= i.ini);
+    if (f < 0) { f = fins.length; fins.push(0); }
+    fins[f] = i.fim; i.faixa = f; grupo.push(i); fimGrupo = Math.max(fimGrupo, i.fim);
+  }
+  fecha();
+  return itens;
+}
+const tituloOcupCP = i => `${i.tipo === 'missa' ? '⛪ ' : ''}${i.pedido ? '🔁 ' : i.prov && i.tipo === 'ev' ? '⏳ ' : ''}${i.grupo ? '👥 ' : ''}${i.titulo}`;
+const dicaOcupCP = i => [tituloOcupCP(i), i.sub, i.inteiro ? 'o dia todo' : `${hhmmCP(i.ini)} às ${hhmmCP(i.fim)}`, i.recursos?.length ? '🧰 ' + i.recursos.join(', ') : '',
+  i.pedido ? 'pedido de mudança (ainda não aprovado)' : i.prov ? (i.tipo === 'marc' ? 'pré-marcada' : 'esperando aprovação') : '', i.choque ? '🔴 choque com outro uso do mesmo espaço, recurso ou com uma celebração' : ''].filter(Boolean).join('\n');
+const classeOcupCP = i => `cpg-it cpg-${i.tipo}${i.prov ? ' cpg-prov' : ''}${i.choque ? ' cpg-choque' : ''}`;
+// colunas: [{ id, nome }]; itens com col; dia = ISO (para o clique num horário livre)
+function htmlGradeDiaCP(cols, itens, dia) {
+  const comHora = itens.filter(i => !i.inteiro), PX = 0.8;    // 48 px por hora
+  let h0 = 7 * 60, h1 = 22 * 60;
+  comHora.forEach(i => { h0 = Math.min(h0, Math.floor(i.ini / 60) * 60); h1 = Math.max(h1, Math.ceil(i.fim / 60) * 60); });
+  h1 = Math.min(h1, 24 * 60);
+  const alto = (h1 - h0) * PX, horas = [];
+  for (let h = h0; h < h1; h += 60) horas.push(`<div class="cpg-h" style="top:${(h - h0) * PX}px">${hhmmCP(h)}</div>`);
+  const colHtml = c => {
+    const its = faixasCP(comHora.filter(i => i.col === c.id));
+    return `<div class="cpg-col" data-cpg-col="${esc(c.id)}" data-cpg-dia="${esc(dia)}" data-cpg-h0="${h0}" style="height:${alto}px">${its.map(i =>
+      `<div class="${classeOcupCP(i)}" style="top:${(i.ini - h0) * PX}px;height:${Math.max(18, (i.fim - i.ini) * PX - 2)}px;left:calc(${100 * i.faixa / i.faixas}% + 2px);width:calc(${100 / i.faixas}% - 4px);${i.cor ? '--c:' + i.cor : ''}"
+        title="${esc(dicaOcupCP(i))}"${i.id ? ` data-cpg-ev="${esc(i.id)}"` : ''}><b>${i.choque ? '🔴 ' : ''}${esc(hhmmCP(i.ini))} ${esc(tituloOcupCP(i))}</b>${i.sub ? `<small>${esc(i.sub)}</small>` : ''}${i.recursos?.length ? `<small>🧰 ${esc(i.recursos.join(', '))}</small>` : ''}</div>`).join('')}</div>`;
+  };
+  const inteiros = c => itens.filter(i => i.inteiro && i.col === c.id).map(i => `<div class="${classeOcupCP(i)}" style="${i.cor ? '--c:' + i.cor : ''}" title="${esc(dicaOcupCP(i))}"${i.id ? ` data-cpg-ev="${esc(i.id)}"` : ''}>${i.choque ? '🔴 ' : ''}${esc(tituloOcupCP(i))}</div>`).join('');
+  const temInteiro = itens.some(i => i.inteiro);
+  return `<div class="cpg" style="grid-template-columns:44px repeat(${cols.length}, minmax(120px, 1fr))">
+    <div class="cpg-cab"></div>${cols.map(c => `<div class="cpg-cab">${esc(c.nome)}</div>`).join('')}
+    ${temInteiro ? `<div class="cpg-cab cpg-h-int">dia todo</div>${cols.map(c => `<div class="cpg-int">${inteiros(c)}</div>`).join('')}` : ''}
+    <div class="cpg-horas" style="height:${alto}px">${horas.join('')}</div>${cols.map(colHtml).join('')}</div>`;
+}
+function htmlGradeSemanaCP(cols, dias, itensDoDia) {
+  const porDia = dias.map(iso => itensDoDia(iso));
+  const chip = i => `<div class="${classeOcupCP(i)}" style="${i.cor ? '--c:' + i.cor : ''}" title="${esc(dicaOcupCP(i))}"${i.id ? ` data-cpg-ev="${esc(i.id)}"` : ''}><small>${i.choque ? '🔴 ' : ''}${i.inteiro ? 'dia todo' : esc(hhmmCP(i.ini) + '–' + hhmmCP(i.fim))}</small><b>${esc(tituloOcupCP(i))}</b></div>`;
+  return `<div class="cpg-sem-rolar"><table class="cpg-sem"><thead><tr><th></th>${dias.map(iso => `<th><button type="button" class="link" data-cpg-dia-ir="${esc(iso)}">${esc(diaCurtoCP(iso))}</button></th>`).join('')}</tr></thead>
+    <tbody>${cols.map(c => `<tr><th>${esc(c.nome)}</th>${porDia.map(its => `<td>${its.filter(i => i.col === c.id).sort((a, b) => (a.inteiro ? -1 : a.ini) - (b.inteiro ? -1 : b.ini)).map(chip).join('') || '<span class="cpg-livre">livre</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+const diasDaSemanaCP = iso => { const d = deIso(iso), dom = somaDiasCP(iso, -d.getDay()); return Array.from({ length: 7 }, (_, k) => somaDiasCP(dom, k)); };
+function renderCpEsp() {
+  const box = $('#calEspGrade'), igs = igrejasParaPortal(), st = CP.esp;
+  if (!igs.length) { box.innerHTML = '<p class="sutil">Cadastre a matriz e as capelas em ⚙ Agenda › Paróquia (com os espaços de cada uma) para ver a grade.</p>'; return; }
+  if (!igs.some(g => g.id === st.igreja)) st.igreja = igs[0].id;
+  st.ref ||= hojeIso();
+  $('#calEspIgreja').innerHTML = igs.map(g => `<option value="${esc(g.id)}"${g.id === st.igreja ? ' selected' : ''}>${esc(g.nome)}</option>`).join('');
+  $$('#dlgCalPastoral [data-esp-visao]').forEach(b => b.classList.toggle('ativa', b.dataset.espVisao === st.visao));
+  $('#calEspData').value = st.ref;
+  if (!CP.dados) { box.innerHTML = '<p class="sutil">⏳ Lendo o calendário do portal…</p>'; return; }
+  const g = igrejaCP(st.igreja), cols = [{ id: '', nome: g.nome }, ...g.espacos], choques = idsChoqueSalaCP();
+  if (st.visao === 'dia') {
+    $('#calEspPeriodo').textContent = `${DIAS[deIso(st.ref).getDay()]}, ${dataBR(st.ref)}`;
+    box.innerHTML = htmlGradeDiaCP(cols, ocupantesCP(st.igreja, st.ref, choques), st.ref) + LEGENDA_CPG;
+  } else {
+    const dias = diasDaSemanaCP(st.ref);
+    $('#calEspPeriodo').textContent = `${dataBR(dias[0])} a ${dataBR(dias[6])}`;
+    box.innerHTML = htmlGradeSemanaCP(cols, dias, iso => ocupantesCP(st.igreja, iso, choques)) + LEGENDA_CPG;
+  }
+}
+const LEGENDA_CPG = `<p class="cpg-leg pequeno sutil"><span class="cpg-it cpg-ev" style="--c:#4f95ec">evento</span> <span class="cpg-it cpg-ev cpg-prov" style="--c:#4f95ec">⏳ esperando / 🔁 pedido</span>
+  <span class="cpg-it cpg-missa">⛪ celebração</span> <span class="cpg-it cpg-marc">📒 marcação</span> <span class="cpg-it cpg-ev cpg-choque" style="--c:#4f95ec">🔴 choque</span>
+  · Clique num horário livre do dia para pôr um evento ali.</p>`;
+// clique num pedaço livre da coluna: a hora (de meia em meia hora) para começar um evento
+function horaDoCliqueCPG(col, ev) {
+  const y = ev.clientY - col.getBoundingClientRect().top, m = +col.dataset.cpgH0 + Math.floor(y / 0.8 / 30) * 30;
+  return { ini: col.dataset.cpgDia, hora: hhmmCP(m), horaFim: hhmmCP(Math.min(23 * 60 + 30, m + 120)) };
+}
+
+// (1.9.0) o portal mostra aos coordenadores, na mesma grade, as celebrações da Agenda e as marcações (só como "Ocupado")
+// dos próximos 90 dias. Manda quando o calendário abre, quando a Agenda ou uma marcação muda (só se mudou algo).
+let timerOcupCP = 0, ultimaOcupCP = '';
+function ocupacoesParaPortalCP() {
+  const out = [], hoje = hojeIso();
+  for (const g of igrejasParaPortal())
+    for (let k = 0; k < 90; k++) {
+      const iso = somaDiasCP(hoje, k);
+      for (const o of celebracoesDoDiaCP(g.id, iso)) out.push({ igreja: g.id, espaco: '', ini: iso, hora: hhmmCP(o.ini), horaFim: hhmmCP(Math.min(o.fim, 1439)), tipo: 'missa', titulo: o.titulo });
+      for (const m of marcacoesDoDiaCP(g.id, iso)) out.push({ igreja: g.id, espaco: '', ini: iso, hora: hhmmCP(m.ini), horaFim: hhmmCP(Math.min(m.fim, 1439)), tipo: 'ocupado' });
+    }
+  return out.slice(0, 3000);
+}
+function enviarOcupacoesCP(ja) {
+  if (!Esc.portal?.url || !Esc.portal?.chave || !SECRETARIA) return;
+  if (Portal.versao && !versaoAoMenos(Portal.versao, '0.6.0')) return;
+  clearTimeout(timerOcupCP);
+  timerOcupCP = setTimeout(async () => {
+    const itens = ocupacoesParaPortalCP(), txt = hojeIso() + JSON.stringify(itens);
+    if (txt === ultimaOcupCP) return;
+    try { await chamarPortal('ocupacoesSalvar', { itens }); ultimaOcupCP = txt; }
+    catch (e) { if (!/desconhecida/.test(e.message)) console.warn('ocupações do portal', e); }
+  }, ja ? 0 : 3000);
+}
+
+function htmlLugarCP(pref, q) {
+  const igs = igrejasParaPortal(), ig = q.igreja && igrejaCP(q.igreja) ? q.igreja : q.local ? '' : (igs[0]?.id || '');
+  return `<div class="linha">${igs.length ? `<label class="campo">Igreja <select id="${pref}Igreja">${igs.map(g => `<option value="${esc(g.id)}"${g.id === ig ? ' selected' : ''}>${esc(g.nome)}</option>`).join('')}<option value=""${ig ? '' : ' selected'}>Outro lugar…</option></select></label>
+      <label class="campo" id="${pref}EspLbl">Espaço <select id="${pref}Espaco"></select></label>` : ''}
+    <label class="campo" style="flex:2" id="${pref}LocalLbl">${igs.length ? 'Qual lugar' : 'Local'} <input id="${pref}Local" maxlength="120" value="${esc(q.igreja ? '' : q.local || '')}" list="calLocais" autocomplete="off"></label></div>
+    <div id="${pref}Rec" class="cp-rec"></div>`;
+}
+function montarLugarCP(pref, q) {
+  const sel = $(`#${pref}Igreja`);
+  if (!sel) return;
+  const g = igrejaCP(sel.value), marc = q ? q.recursos || [] : $$(`#${pref}Rec input:checked`).map(x => x.value);
+  $(`#${pref}EspLbl`).hidden = !g; $(`#${pref}LocalLbl`).hidden = !!g;
+  $(`#${pref}Espaco`).innerHTML = g ? '<option value="">A própria igreja</option>' + g.espacos.map(s => `<option value="${esc(s.id)}"${q && s.id === q.espaco ? ' selected' : ''}>${esc(s.nome)}</option>`).join('') : '';
+  $(`#${pref}Rec`).innerHTML = g?.recursos.length ? '<span class="pequeno">Vai usar:</span> ' + g.recursos.map(r =>
+    `<label class="esc-chk pequeno"><input type="checkbox" value="${esc(r.id)}"${marc.includes(r.id) ? ' checked' : ''}> ${esc(r.nome)}</label>`).join('') : '';
+}
+function lerLugarCP(pref) {
+  const ig = $(`#${pref}Igreja`)?.value || '';
+  return ig ? { igreja: ig, espaco: $(`#${pref}Espaco`).value, recursos: $$(`#${pref}Rec input:checked`).map(x => x.value), local: '' }
+    : { igreja: '', espaco: '', recursos: [], local: $(`#${pref}Local`).value.trim() };
+}
+function ligarLugarCP(pref, q, aoMudar) {
+  montarLugarCP(pref, q);
+  $(`#${pref}Igreja`)?.addEventListener('change', () => { montarLugarCP(pref); aoMudar(); });
+  for (const s of [`#${pref}Espaco`, `#${pref}Rec`]) $(s)?.addEventListener('change', aoMudar);
+  $(`#${pref}Local`).addEventListener('input', aoMudar);
 }
 
 const marcaCP = e => e.situacao === 'provisorio' ? '⏳ ' : e.situacao === 'recusado' ? '✖ ' : e.pedido ? '🔁 ' : '';
@@ -1114,10 +1365,13 @@ function abrirFormCP(e) {
   $('#calfIni').value = e?.ini || (CP.mes === hojeIso().slice(0, 7) ? hojeIso() : CP.mes + '-01');
   $('#calfFim').value = e?.fim || '';
   $('#calfHora').value = e?.hora || '';
-  $('#calfLocal').value = e?.local || '';
+  $('#calfHoraFim').value = e?.horaFim || '';
+  $('#calfNivel').value = e?.nivel === 'grupo' ? 'grupo' : 'paroquia';
+  $('#calfLugar').innerHTML = htmlLugarCP('calf', e || {});
+  ligarLugarCP('calf', e || {}, avisoFormCP);
   $('#calfDesc').value = e?.desc || '';
-  $('#calfApagar').hidden = !e;
-  $('#calfQuem').textContent = e ? `Posto por ${e.autorNome || '—'}${e.porNome && e.em ? ` · última mudança: ${e.porNome}, ${quandoBR(e.em)}` : ''}` : '';
+  $('#calfApagar').hidden = !e?.id;
+  $('#calfQuem').textContent = e?.id ? `Posto por ${e.autorNome || '—'}${e.porNome && e.em ? ` · última mudança: ${e.porNome}, ${quandoBR(e.em)}` : ''}` : '';
   $('#calForm').hidden = false;
   avisoFormCP();
   $('#calfTitulo').focus();
@@ -1125,13 +1379,13 @@ function abrirFormCP(e) {
 function avisoFormCP() {
   const ini = $('#calfIni').value, fim = $('#calfFim').value > ini ? $('#calfFim').value : '';
   if (!ini) return $('#calfAviso').innerHTML = '';
-  const c = conflitosCP({ id: CP.editando, pastoral: $('#calfPastoral').value }, { ini, fim, hora: $('#calfHora').value, local: $('#calfLocal').value });
-  $('#calfAviso').innerHTML = (c.sala.length ? `<span class="cp-sala">🔴 <b>Choque de sala</b>: ${c.sala.map(itemConfCP).join('; ')}.</span><br>` : '')
-    + (c.dia.length ? `⚠ Também marcado: ${c.dia.slice(0, 8).map(itemConfCP).join('; ')}. Pode pôr assim mesmo.` : '');
+  const c = conflitosCP({ id: CP.editando, pastoral: $('#calfPastoral').value }, { ini, fim, hora: $('#calfHora').value, horaFim: $('#calfHoraFim').value, ...lerLugarCP('calf') });
+  $('#calfAviso').innerHTML = htmlConflitosCP(c);
 }
 async function salvarFormCP() {
   const ev = { id: CP.editando || '', titulo: $('#calfTitulo').value.trim(), pastoral: $('#calfPastoral').value, ini: $('#calfIni').value,
-    fim: $('#calfFim').value, hora: $('#calfHora').value, local: $('#calfLocal').value.trim(), desc: $('#calfDesc').value.trim() };
+    fim: $('#calfFim').value, hora: $('#calfHora').value, horaFim: $('#calfHora').value ? $('#calfHoraFim').value : '', nivel: $('#calfNivel').value,
+    ...lerLugarCP('calf'), desc: $('#calfDesc').value.trim() };
   if (!ev.titulo) return toast('Escreva o nome do evento.');
   if (!ev.ini) return toast('Escolha o dia.');
   try {
@@ -1586,12 +1840,25 @@ function ligarPortalEsc() {
   $('#calProx').addEventListener('click', () => { CP.mes = somaMesCP(CP.mes, 1); renderCpLista(); });
   $('#calFiltro').addEventListener('change', e => { CP.filtro = e.target.value; renderCpLista(); });
   $('#calNovo').addEventListener('click', () => abrirFormCP(null));
+  // (1.9.0) 🗓 espaços: igreja, dia/semana, navegar; clique num evento abre; num horário livre, começa um evento ali
+  $('#calEspIgreja').addEventListener('change', e => { CP.esp.igreja = e.target.value; renderCpEsp(); });
+  $('#calEspData').addEventListener('change', e => { if (e.target.value) { CP.esp.ref = e.target.value; renderCpEsp(); } });
+  $('#dlgCalPastoral [data-cp-painel="esp"]').addEventListener('click', e => {
+    const v = e.target.closest('[data-esp-visao]'), n = e.target.closest('[data-esp-nav]'), ir = e.target.closest('[data-cpg-dia-ir]');
+    if (v) { CP.esp.visao = v.dataset.espVisao; return renderCpEsp(); }
+    if (n) { const passo = CP.esp.visao === 'dia' ? 1 : 7; CP.esp.ref = +n.dataset.espNav ? somaDiasCP(CP.esp.ref || hojeIso(), passo * +n.dataset.espNav) : hojeIso(); return renderCpEsp(); }
+    if (ir) { CP.esp.ref = ir.dataset.cpgDiaIr; CP.esp.visao = 'dia'; return renderCpEsp(); }
+    const it = e.target.closest('[data-cpg-ev]'), ev = it && (CP.dados?.eventos || []).find(x => x.id === it.dataset.cpgEv);
+    const irAoForm = q => { CP.aba = 'cal'; CP.mes = q.ini.slice(0, 7); renderCalPastoral(); abrirFormCP(q); };
+    if (ev) return ev.origem === 'reu' ? toast('Reunião: abra em 🤝 Reuniões.') : irAoForm(ev);
+    const col = !it && e.target.closest('[data-cpg-col]');
+    if (col) irAoForm({ ...horaDoCliqueCPG(col, e), igreja: CP.esp.igreja, espaco: col.dataset.cpgCol, pastoral: 'paroquia' });
+  });
   $('#calImprimir').addEventListener('click', imprimirMesCP);
   $('#calfSalvar').addEventListener('click', salvarFormCP);
   $('#calfApagar').addEventListener('click', apagarFormCP);
   $('#calfCancelar').addEventListener('click', () => { $('#calForm').hidden = true; CP.editando = null; });
-  ['calfIni', 'calfFim', 'calfPastoral', 'calfHora', 'calfLocal'].forEach(id => $('#' + id).addEventListener('change', avisoFormCP));
-  $('#calfLocal').addEventListener('input', avisoFormCP);
+  ['calfIni', 'calfFim', 'calfPastoral', 'calfHora', 'calfHoraFim'].forEach(id => $('#' + id).addEventListener('change', avisoFormCP));
   $('#ptLogo2Escolher').addEventListener('click', () => $('#ptLogo2Arq').click());
   $('#ptLogo2Arq').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) escolherLogo2Portal(f); });
   $('#ptLogo2Tirar').addEventListener('click', tirarLogo2Portal);
@@ -1609,8 +1876,7 @@ function ligarPortalEsc() {
   ['calJubNome', 'calJubDe', 'calJubAte'].forEach(id => $('#' + id).addEventListener('change', salvarJubCP));
   $('#calrVer').addEventListener('click', verRelatoriosCP);
   $('#calrImprimir').addEventListener('click', imprimirRelatoriosCP);
-  $('#calAprovar').addEventListener('change', e => { if (/^calAj(Ini|Fim|Hora|Local)$/.test(e.target.id)) conflitosAjusteCP(); });
-  $('#calAprovar').addEventListener('input', e => { if (e.target.id === 'calAjLocal') conflitosAjusteCP(); });
+  $('#calAprovar').addEventListener('change', e => { if (/^calAj(Ini|Fim|Hora|HoraFim)$/.test(e.target.id)) conflitosAjusteCP(); });
   // (1.7.4) 📢 avisos automáticos
   $('#calAvLigado').addEventListener('change', e => mudarAvisosCfgCP({ ligado: e.target.checked }));
   const diasAvCP = () => { const n = Math.max(1, Math.min(99, Math.round(+$('#calAvN').value) || 3)); return Math.min(120, n * +$('#calAvUn').value); };
@@ -1646,7 +1912,8 @@ function ligarPortalEsc() {
       if (apr.dataset.apr === 'ajustar') { CP.aprEd = CP.apr; renderCpAprovar(); return $('#calAjIni').focus(); }
       if (apr.dataset.apr === 'ajcancelar') { CP.aprEd = null; return renderCpAprovar(); }
       if (apr.dataset.apr === 'ajsim') {
-        const ajuste = { titulo: $('#calAjTitulo').value.trim(), ini: $('#calAjIni').value, fim: $('#calAjFim').value, hora: $('#calAjHora').value, local: $('#calAjLocal').value.trim() };
+        const ajuste = { titulo: $('#calAjTitulo').value.trim(), ini: $('#calAjIni').value, fim: $('#calAjFim').value, hora: $('#calAjHora').value,
+          horaFim: $('#calAjHora').value ? $('#calAjHoraFim').value : '', ...lerLugarCP('calAj') };
         if (!ajuste.ini) return toast('Escolha o dia.');
         if (!ajuste.titulo) return toast('Escreva o nome do evento.');
         if (ajuste.fim && ajuste.fim < ajuste.ini) return toast('O "até" vem antes do dia.');

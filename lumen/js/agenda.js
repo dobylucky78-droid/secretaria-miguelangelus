@@ -71,6 +71,7 @@ let timerAgenda = 0;
 function salvarAgenda() {
   clearTimeout(timerAgenda);
   timerAgenda = setTimeout(() => DB.salvar('config', { id: 'agenda', valor: Agenda.dados }), 200);
+  if (typeof enviarOcupacoesCP === 'function') enviarOcupacoesCP();   // (Secretaria 1.9.0) 🗓 as Missas na grade de espaços do portal
 }
 
 // ---------- Locais ----------
@@ -177,7 +178,7 @@ function renderParoquia() {
       <span class="par-cor" style="background:${l.cor}"></span>
       <div class="par-local-txt">
         <div><b>${esc(l.tipo)} ${esc(l.nome)}</b>${l.sigla ? ` <span class="sutil">(${esc(l.sigla)})</span>` : ''}</div>
-        <div class="sutil pequeno">${esc(l.endereco || 'sem endereço')} · ${usos} celebração(ões) na semana${l.padroeiro ? ` · padroeiro(a): ${esc(l.padroeiro.nome)} (${l.padroeiro.dia.split('-').reverse().join('/')})` : ''}${l.boasVindas?.midiaId && !SECRETARIA ? ` · 🎬 boas-vindas${l.boasVindas.auto ? ' (nos roteiros novos)' : ''}` : ''}</div>
+        <div class="sutil pequeno">${esc(l.endereco || 'sem endereço')} · ${usos} celebração(ões) na semana${l.padroeiro ? ` · padroeiro(a): ${esc(l.padroeiro.nome)} (${l.padroeiro.dia.split('-').reverse().join('/')})` : ''}${l.boasVindas?.midiaId && !SECRETARIA ? ` · 🎬 boas-vindas${l.boasVindas.auto ? ' (nos roteiros novos)' : ''}` : ''}${SECRETARIA && l.espacos?.length ? ` · 🚪 ${esc(l.espacos.map(x => x.nome).join(', '))}` : ''}${SECRETARIA && l.recursos?.length ? ` · 🧰 ${esc(l.recursos.map(x => x.nome).join(', '))}` : ''}</div>
       </div>
       <button data-par-layout title="Apresentação desta comunidade (imagens nos cantos)" ${l.layout && Object.keys(l.layout).length ? 'class="on"' : ''}>🖼</button>
       <button data-par-editar title="Editar">✎</button>
@@ -186,9 +187,21 @@ function renderParoquia() {
   }).join('') : '<p class="vazio">Cadastre a matriz e as capelas. Exemplo: Matriz · "São José Operário" · sigla SJO.</p>';
 }
 
+// (Secretaria 1.9.0) espaços e recursos de uma igreja, um por linha: quem já existia fica com o mesmo id (os eventos do portal
+// continuam apontando para ele); sem repetir (sem contar acento e maiúscula)
+function itensDoTexto(txt, antes = []) {
+  const chave = s => semAcento(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(), out = [];
+  for (const nome of String(txt || '').split(/\r?\n/).map(s => s.trim().replace(/\s+/g, ' ').slice(0, 60)).filter(Boolean)) {
+    if (out.some(x => chave(x.nome) === chave(nome))) continue;
+    const velho = antes.find(x => chave(x.nome) === chave(nome));
+    out.push({ id: velho ? velho.id : uid(), nome });
+  }
+  return out.slice(0, 40);
+}
+
 function limparFormLocal() {
   Agenda.editandoLocal = null;
-  for (const id of ['parLocNome', 'parLocSigla', 'parLocEndereco', 'parLocPadroeiro', 'parLocPadDia']) $('#' + id).value = '';
+  for (const id of ['parLocNome', 'parLocSigla', 'parLocEndereco', 'parLocPadroeiro', 'parLocPadDia', 'parLocEspacos', 'parLocRecursos']) $('#' + id).value = '';
   $('#parLocPadCor').value = 'branco';
   $('#parLocTipo').value = Agenda.dados.locais.some(l => l.tipo === 'Matriz') ? 'Capela' : 'Matriz';
   $('#parLocCor').value = CORES_LOCAL[Agenda.dados.locais.length % CORES_LOCAL.length];
@@ -211,9 +224,16 @@ function salvarLocalDoForm() {
   // (1.9.6) 🎬 vídeo de boas-vindas (boasvindas.js); na Secretaria não mexe no que já existe
   const bv = typeof lerBoasVindasForm === 'function' ? lerBoasVindasForm() : undefined;
   if (bv !== undefined) l.boasVindas = bv;
+  // (Secretaria 1.9.0) 🚪 espaços e 🧰 recursos (para o portal das pastorais); no MiguelAngelus não aparecem e não mudam
+  if (SECRETARIA) {
+    const ant = Agenda.editandoLocal ? localDe(Agenda.editandoLocal) : null;
+    l.espacos = itensDoTexto($('#parLocEspacos').value, ant?.espacos);
+    l.recursos = itensDoTexto($('#parLocRecursos').value, ant?.recursos).slice(0, 30);
+  }
   if (Agenda.editandoLocal) Object.assign(localDe(Agenda.editandoLocal), l);
   else Agenda.dados.locais.push({ id: uid(), ...l });
   salvarAgenda();
+  if (typeof igrejasMudaramPortal === 'function') igrejasMudaramPortal();
   toast(Agenda.editandoLocal ? 'Comunidade alterada.' : 'Comunidade adicionada.');
   limparFormLocal();
   atualizarSelectsLocal();
@@ -541,6 +561,7 @@ function ligarAgenda() {
   $('#agSemana').innerHTML = SEMANAS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
   $('#agTipo').innerHTML = opcoesTipoCel();
   $('#parLocTipo').innerHTML = TIPOS_LOCAL.map(t => `<option>${t}</option>`).join('');
+  $('#parLocEspLinha').hidden = !SECRETARIA;      // (Secretaria 1.9.0) espaços e recursos: para o portal das pastorais
 
   $$('.agenda-abas button').forEach(b => b.addEventListener('click', () => mostrarAbaAgenda(b.dataset.ag)));
   $('#btnFecharAgenda').addEventListener('click', () => $('#dlgAgenda').close());
@@ -575,6 +596,7 @@ function ligarAgenda() {
       for (const a of Agenda.dados.avulsos) if (a.localId === l.id) a.localId = '';
       if (Agenda.filtroLocal === l.id) Agenda.filtroLocal = '';
       salvarAgenda(); limparFormLocal(); atualizarSelectsLocal(); renderCelebracoes(); renderCalendario();
+      if (typeof igrejasMudaramPortal === 'function') igrejasMudaramPortal();
     } else if (e.target.closest('[data-par-editar]')) {
       Agenda.editandoLocal = l.id;
       $('#parLocTipo').value = l.tipo; $('#parLocNome').value = l.nome; $('#parLocSigla').value = l.sigla || '';
@@ -582,6 +604,8 @@ function ligarAgenda() {
       $('#parLocPadroeiro').value = l.padroeiro?.nome || '';
       $('#parLocPadDia').value = l.padroeiro?.dia ? l.padroeiro.dia.split('-').reverse().join('/') : '';
       $('#parLocPadCor').value = l.padroeiro?.cor || 'branco';
+      $('#parLocEspacos').value = (l.espacos || []).map(x => x.nome).join('\n');
+      $('#parLocRecursos').value = (l.recursos || []).map(x => x.nome).join('\n');
       if (typeof preencherBoasVindasForm === 'function') {
         preencherBoasVindasForm(l);
         if (l.boasVindas?.midiaId) $('#parLocBVAuto').dataset.mexeu = '1'; else delete $('#parLocBVAuto').dataset.mexeu;

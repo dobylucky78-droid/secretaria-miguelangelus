@@ -107,6 +107,56 @@
   .carregando { opacity: .6; pointer-events: none; }
   /* (0.4.0) choque de sala e 📋 entregas */
   .ag-sala { display: inline-block; color: #ff8a80; margin-bottom: 4px; }
+  /* (0.6.0) recursos da igreja e quem vê o evento */
+  #fEv [hidden] { display: none !important; }
+  /* (0.6.0) 👥 convite e membros */
+  .convite { border-left: 4px solid var(--cor); }
+  .convite .linha { margin-top: 8px; }
+  .abas.visao { margin-bottom: 8px; }
+  .mem-g { border-top: 1px solid var(--linha); padding-top: 10px; margin-top: 12px; }
+  .mem-g h3 { margin: 0 0 2px; }
+  .mem-g h4 { margin: 14px 0 6px; font-size: 1em; }
+  .mem-link { margin: 8px 0; }
+  .mem-link input { width: 100%; font-size: .85em; }
+  .mem-p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; align-items: center; padding: 8px 0; border-bottom: 1px dashed var(--linha); }
+  .mem-p .linha { margin: 0; }
+  .ag-rec { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; margin: 2px 0 8px; }
+  .ag-rec .chk { width: auto; margin: 0; }
+  /* (0.6.0) 🚪 agenda por espaços */
+  .eg-cab-linha { align-items: center; flex-wrap: wrap; }
+  .eg-cab-linha select { width: auto; max-width: 100%; }
+  .eg { display: grid; gap: 0 3px; overflow: auto; max-height: 70vh; border: 1px solid var(--linha); border-radius: 8px; padding: 0 3px 3px; margin: 8px 0; }
+  .eg-cab { position: sticky; top: 0; z-index: 3; background: var(--cartao); font-weight: 600; font-size: .75rem; padding: 6px 2px; border-bottom: 1px solid var(--linha); text-align: center; }
+  .eg-h-int { position: static; font-weight: 400; color: var(--sutil); font-size: .65rem; }
+  .eg-int { display: flex; flex-direction: column; gap: 2px; padding: 3px 0; border-bottom: 1px solid var(--linha); }
+  .eg-horas { position: relative; }
+  .eg-h { position: absolute; right: 2px; font-size: .62rem; color: var(--sutil); }
+  .eg-col { position: relative; border-left: 1px solid var(--linha);
+    background: repeating-linear-gradient(to bottom, var(--linha) 0 1px, transparent 1px 24px, rgba(127,127,127,.12) 24px 25px, transparent 25px 48px); }
+  .eg-it { --c: #8a8f99; border: 1px solid var(--c); border-left-width: 4px; border-radius: 4px; padding: 1px 4px; font-size: .68rem; line-height: 1.25;
+    background: color-mix(in srgb, var(--c) 22%, var(--cartao)); overflow: hidden; cursor: pointer; }
+  .eg-col .eg-it { position: absolute; display: flex; flex-direction: column; }
+  .eg-it small { color: var(--sutil); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .eg-it b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+  .eg-col .eg-it b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .eg-missa { --c: #9aa3ad; cursor: default; }
+  .eg-marc { --c: #6c7380; cursor: default; }
+  .eg-prov { border-style: dashed; background: transparent; }
+  .eg-choque { outline: 2px solid #e0473a; outline-offset: -1px; }
+  .eg-rolar { overflow-x: auto; margin: 8px 0; }
+  .eg-sem { border-collapse: collapse; width: 100%; min-width: 720px; table-layout: fixed; font-size: .75rem; }
+  .eg-sem th, .eg-sem td { border: 1px solid var(--linha); padding: 3px; vertical-align: top; }
+  .eg-sem thead th:first-child { width: 110px; }
+  .eg-sem tbody th { text-align: left; overflow: hidden; text-overflow: ellipsis; }
+  .eg-sem td .eg-it { margin-bottom: 2px; display: flex; flex-direction: column; }
+  .eg-sem td .eg-it small { color: inherit; opacity: .8; }
+  .eg-sem td .eg-it b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
+  .eg-livre { color: var(--sutil); font-size: .68rem; opacity: .7; }
+  .eg-leg { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .eg-leg .eg-it { cursor: default; }
+  .ag-nivel { border: 1px solid var(--linha); border-radius: 8px; padding: 6px 10px; margin: 8px 0; }
+  .ag-nivel legend { font-size: .9em; padding: 0 4px; }
+  .ag-nivel .chk { margin: 4px 0; }
   @media (prefers-color-scheme: light) { .ag-sala { color: #c62828; } }
   .num { display: inline-block; min-width: 1.4em; padding: 0 .35em; margin-left: 4px; border-radius: 1em; background: #e0473a; color: #fff; font-size: .78rem; font-weight: 700; text-align: center; }
   .ent { border-top: 1px solid var(--linha); padding: 12px 0; }
@@ -152,7 +202,8 @@ const quando = iso => { try { const d = new Date(iso); return d.toLocaleDateStri
 
 const S = { token: guardar.ler('token'), info: null, eu: null, meses: [], mes: '', funcao: '', escala: null, aba: 'escala', mudancas: {},
   // (0.2.0) agenda pastoral
-  secao: guardar.ler('secao') || 'agenda', ag: null, agMes: '', agVista: guardar.ler('agVista') || (window.innerWidth < 640 ? 'lista' : 'cal'), agFiltro: '' };
+  secao: guardar.ler('secao') || 'agenda', ag: null, agMes: '', agVista: guardar.ler('agVista') || (window.innerWidth < 640 ? 'lista' : 'cal'), agFiltro: '',
+  agVisao: guardar.ler('agVisao') || 'paroquia' };
 
 // brasão grande da paróquia (entrada e agenda aberta)
 const capaParoquia = () => S.brasao || S.logo2 || (S.info && S.info.paroquia)
@@ -174,8 +225,11 @@ function telaEntrar(aviso, ok) {
   $('#raiz').innerHTML = capaParoquia()
     + (S.info && S.info.agendaAberta ? `<div class="cartao ag-aberta"><div><b>📅 Calendário pastoral</b><br><span class="pequeno sutil">Veja os eventos da paróquia e das pastorais, sem precisar entrar.</span></div>
       <button type="button" class="primario" id="bVerAgenda">Ver o calendário</button></div>` : '')
+    + (S.conviteGrupo ? `<div class="cartao convite"><b>📨 Convite para o grupo ${esc(S.conviteGrupo.nome)}</b><br>
+      <span class="pequeno">Ainda não tem cadastro? <button type="button" class="link" id="bConviteCad">Fazer o cadastro pelo convite</button>.
+      Já tem? Entre abaixo e peça para entrar no grupo.</span></div>` : S.conviteErro ? `<div class="cartao">${msg(S.conviteErro)}</div>` : '')
     + `<div class="cartao">
-    <h2>Entrar <span class="pequeno sutil" style="font-weight:400">(coordenadores e secretaria)</span></h2>${msg(aviso, ok)}
+    <h2>Entrar <span class="pequeno sutil" style="font-weight:400">(coordenadores, membros dos grupos e secretaria)</span></h2>${msg(aviso, ok)}
     <form id="fEntrar">
       <label>E-mail <input name="email" type="email" autocomplete="username" required value="${esc(guardar.ler('email'))}"></label>
       <label>Senha <input name="senha" type="password" autocomplete="current-password" required></label>
@@ -184,6 +238,7 @@ function telaEntrar(aviso, ok) {
       <p class="pequeno sutil">Esqueceu a senha? Peça à secretaria da paróquia para criar uma senha provisória.</p>
     </form></div>`;
   $('#bPedir').onclick = () => telaCadastro();
+  if ($('#bConviteCad')) $('#bConviteCad').onclick = () => telaCadastroConvite();
   if ($('#bVerAgenda')) $('#bVerAgenda').onclick = () => verAgendaAberta();
   $('#fEntrar').onsubmit = async ev => {
     ev.preventDefault();
@@ -240,6 +295,42 @@ function telaCadastro(aviso) {
     finally { ocupado(false); }
   };
 }
+// (0.6.0) 👥 cadastro pelo link de convite de um grupo: quem aprova é a coordenação do grupo
+function telaCadastroConvite(aviso) {
+  const g = S.conviteGrupo;
+  if (!g) return telaCadastro(aviso);
+  $('#raiz').innerHTML = `<div class="cartao">
+    <h2>📨 Entrar no grupo ${esc(g.nome)}</h2>${msg(aviso)}
+    <p class="pequeno sutil">Você recebeu o convite do grupo <b>${esc(g.nome)}</b>. A coordenação do grupo confere e libera a sua entrada.
+      Como membro, você vê os eventos da paróquia e os eventos internos do grupo.</p>
+    <form id="fCad">
+      <label>Seu nome <input name="nome" autocomplete="name" required maxlength="80"></label>
+      <label>E-mail <input name="email" type="email" autocomplete="email" required maxlength="120"></label>
+      <div class="linha">
+        <label>Senha (8 ou mais) <input name="senha" type="password" autocomplete="new-password" required minlength="8"></label>
+        <label>Repita a senha <input name="senha2" type="password" autocomplete="new-password" required minlength="8"></label>
+      </div>
+      <label>Recado para a coordenação (opcional) <input name="recado" maxlength="300" placeholder="Ex.: sou catequista da turma de sábado"></label>
+      <p class="lgpd">🔒 Guardamos só o seu <b>nome</b> e <b>e-mail</b>, no Google Drive da paróquia, para o seu acesso ao portal.
+        A coordenação do grupo vê o seu nome e e-mail para aprovar. A senha não fica guardada como você digitou. Para apagar o seu cadastro, peça à secretaria.</p>
+      <label class="chk"><input type="checkbox" name="aceite" required> Li o aviso acima e concordo.</label>
+      <div class="linha"><button class="primario">Pedir para entrar</button><span class="espaco"></span><button type="button" class="link" id="bVoltar">Já tenho cadastro</button></div>
+    </form></div>`;
+  $('#bVoltar').onclick = () => telaEntrar();
+  $('#fCad').onsubmit = async ev => {
+    ev.preventDefault();
+    const f = ev.target;
+    if (f.senha.value !== f.senha2.value) return telaCadastroErro(f, 'As duas senhas não são iguais.');
+    ocupado(true);
+    try {
+      const r = await chamar('cadastrar', { nome: f.nome.value, email: f.email.value, senha: f.senha.value, recado: f.recado.value, aceite: f.aceite.checked, convite: S.convite });
+      guardar.por('email', f.email.value.trim());
+      S.convite = ''; S.conviteGrupo = null;
+      telaEntrar(r.msg, true);
+    } catch (e) { telaCadastroErro(f, erroDe(e)); }
+    finally { ocupado(false); }
+  };
+}
 function telaCadastroErro(f, texto) {
   f.querySelector('.msg')?.remove();
   f.insertAdjacentHTML('afterbegin', msg(texto));
@@ -273,6 +364,7 @@ function telaTrocarSenha(obrigatoria, aviso) {
 async function iniciarSessao() {
   const r = await chamar('eu', { token: S.token });
   S.eu = r.eu; S.meses = r.meses || []; S.entN = (r.entregas && r.entregas.pendentes) || 0; S.reuN = (r.reunioes && r.reunioes.pendentes) || 0;
+  S.urlPortal = r.urlPortal || ''; S.memN = r.membrosPendentes || 0;     // (0.6.0) 👥
   mostrarParoquia(r.paroquia);
   if (!S.funcao || !S.eu.funcoes.some(f => f.id === S.funcao)) S.funcao = (S.eu.funcoes[0] || {}).id || '';
   const hoje = new Date().toISOString().slice(0, 7);
@@ -305,13 +397,15 @@ function telaPrincipal(aviso, ok) {
   const eu = S.eu, fs = eu.funcoes;
   const secoes = [['agenda', '📅 Calendário pastoral'], fs.length && ['escala', '📋 Escala das Missas'], relPast().length && ['relatorio', '📝 Relatório do mês'],
     relPast().length && ['entregas', '📨 Entregas' + (S.entN ? `<span class="num" title="Pedidos da secretaria ainda sem entrega">${S.entN}</span>` : '')],
-    !S.publico && ['reunioes', '🤝 Reuniões' + (S.reuN ? `<span class="num" title="Encaminhamentos das suas pastorais ainda sem ✔">${S.reuN}</span>` : '')]].filter(Boolean);
+    !S.publico && ehCoord() && ['reunioes', '🤝 Reuniões' + (S.reuN ? `<span class="num" title="Encaminhamentos das suas pastorais ainda sem ✔">${S.reuN}</span>` : '')],
+    (eu.coordena || []).length && ['membros', '👥 Membros' + (S.memN ? `<span class="num" title="Pessoas pedindo para entrar no grupo">${S.memN}</span>` : '')]].filter(Boolean);
   if (!secoes.some(s => s[0] === S.secao)) S.secao = 'agenda';
   let corpo;
   if (S.secao === 'agenda') corpo = htmlAgenda(aviso, ok);
   else if (S.secao === 'relatorio') corpo = htmlRelatorio(aviso, ok);
   else if (S.secao === 'entregas') corpo = htmlEntregas(aviso, ok);
   else if (S.secao === 'reunioes') corpo = htmlReunioes(aviso, ok);
+  else if (S.secao === 'membros') corpo = htmlMembros(aviso, ok);
   else if (!S.meses.length) corpo = `<div class="cartao">${msg('A secretaria ainda não mandou as Missas de nenhum mês.')}</div>`;
   else corpo = `<div class="cartao">
       <div class="linha">
@@ -327,8 +421,10 @@ function telaPrincipal(aviso, ok) {
         <button type="button" class="link" id="bEntrar">Coordenador? Entrar</button></div>`
       : `<div class="linha" style="margin-bottom:10px"><span>Olá, <b>${esc(eu.nome.split(' ')[0])}</b></span><span class="espaco"></span>
       <button type="button" class="link" id="bSenha">Trocar senha</button><button type="button" class="link" id="bSair">Sair</button></div>`)
+    + htmlConviteAberto()
     + (secoes.length > 1 ? `<div class="abas secoes">${secoes.map(([k, t]) => `<button type="button" data-secao="${k}" class="${S.secao === k ? 'ativo' : ''}">${t}</button>`).join('')}</div>` : '')
     + corpo;
+  ligarConviteAberto();
   if (S.publico) $('#bEntrar').onclick = () => { guardar.por('verAgenda', ''); telaEntrar(); };
   else {
     $('#bSair').onclick = async () => { try { await chamar('sair', { token: S.token }); } catch (_) {} S.token = ''; guardar.por('token', ''); telaEntrar('Você saiu.', true); };
@@ -339,12 +435,14 @@ function telaPrincipal(aviso, ok) {
     if (b.dataset.secao !== 'escala') S.mudancas = {};
     if (b.dataset.secao === 'entregas') S.ent = null;
     if (b.dataset.secao === 'reunioes') S.reu = null;            // lê de novo ao entrar
+    if (b.dataset.secao === 'membros') S.mem = null;
     S.secao = b.dataset.secao; guardar.por('secao', S.secao); telaPrincipal();
   });
   if (S.secao === 'agenda') return ligarAgenda();
   if (S.secao === 'relatorio') return ligarRelatorio();
   if (S.secao === 'entregas') return ligarEntregas();
   if (S.secao === 'reunioes') return ligarReunioes();
+  if (S.secao === 'membros') return ligarMembros();
   const trocar = async () => {
     if (Object.keys(S.mudancas).length && !confirm('Há mudanças não salvas. Sair sem salvar?')) return telaPrincipal();
     ocupado(true);
@@ -456,11 +554,20 @@ const podePor = () => ((S.eu && S.eu.pastorais) || []).length > 0;
 // (0.3.0) ⏳ provisório (espera a secretaria; só quem entra vê) · 🔁 pediu para mudar dia/hora/local ou tirar · ✖ não aprovado
 const marcaEv = e => e.situacao === 'provisorio' ? '⏳ ' : e.situacao === 'recusado' ? '✖ ' : e.pedido ? '🔁 ' : '';
 const classeEv = e => e.situacao === 'provisorio' ? ' prov' : e.situacao === 'recusado' ? ' recus' : '';
-const titEv = e => marcaEv(e) + (e.origem === 'sec' ? '🎉 ' : e.origem === 'reu' ? '🤝 ' : '') + (e.jubilar ? '🚶 ' : '') + e.titulo;
+const titEv = e => marcaEv(e) + (e.origem === 'sec' ? '🎉 ' : e.origem === 'reu' ? '🤝 ' : '') + (e.jubilar ? '🚶 ' : '') + (e.nivel === 'grupo' ? '👥 ' : '') + e.titulo;
 // (0.5.0) Ano Jubilar ligado pela secretaria: aparece o 🚶 peregrinação no evento
 const jubileu = () => (S.ag && S.ag.jubileu) || (S.info && S.info.jubileu) || { ligado: false };
 const esperando = e => e.situacao === 'provisorio' || !!e.pedido;
+// (0.6.0) duas visões: ⛪ a paróquia (tudo o que a pessoa pode ver) ou 👥 só os grupos dela (coordena ou é membro)
+const meusGrupos = () => (S.ag && S.ag.grupos) || [];
+const visaoGrupo = () => !S.publico && meusGrupos().length > 0 && S.agVisao === 'grupo';
 const locais = () => (S.ag && S.ag.locais) || (S.info && S.info.locais) || [];      // (0.4.0) espaços da paróquia
+// (0.6.0) matriz e capelas, com os espaços e os recursos (cozinha, estacionamento, som externo…)
+const igrejas = () => (S.ag && S.ag.igrejas) || (S.info && S.info.igrejas) || [];
+const igrejaDe = id => igrejas().find(g => g.id === id) || null;
+const nomeRecurso = (ig, rid) => ((igrejaDe(ig) || {}).recursos || []).filter(r => r.id === rid).map(r => r.nome)[0] || rid;
+const recursosTxt = e => (e.recursos || []).map(r => nomeRecurso(e.igreja, r)).join(', ');
+const horaTxt = e => e.hora ? e.hora + (e.horaFim ? ' às ' + e.horaFim : '') : '';
 const periodo = e => e.fim ?`${dataCurta(e.ini)} a ${dataCurta(e.fim)}` : dataCurta(e.ini);
 
 async function carregarAgenda(ano) {
@@ -470,7 +577,8 @@ async function carregarAgenda(ano) {
 }
 function eventosDoDia(iso, todos) {
   return ((S.ag && S.ag.eventos) || []).filter(e => e.ini <= iso && (e.fim || e.ini) >= iso
-      && (todos ? e.situacao !== 'recusado' : !S.agFiltro || (S.agFiltro === '_meus' ? e.meu : S.agFiltro === '_espera' ? esperando(e) : e.pastoral === S.agFiltro)))
+      && (todos ? e.situacao !== 'recusado' : (!S.agFiltro || (S.agFiltro === '_meus' ? e.meu : S.agFiltro === '_espera' ? esperando(e) : e.pastoral === S.agFiltro))
+        && (visaoGrupo() ? meusGrupos().indexOf(e.pastoral) >= 0 : true)))
     .sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99') || a.titulo.localeCompare(b.titulo, 'pt-BR'));
 }
 const conflito = iso => new Set(eventosDoDia(iso, true).map(e => e.pastoral)).size > 1;
@@ -478,14 +586,33 @@ const conflito = iso => new Set(eventosDoDia(iso, true).map(e => e.pastoral)).si
 // entre os começos; sem hora num dos dois, conta o dia inteiro
 const normLocal = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const minutos = h => /^\d{2}:\d{2}$/.test(h || '') ? +h.slice(0, 2) * 60 + +h.slice(3, 5) : null;
-function mesmaSala(a, b) {
-  const la = normLocal(a.local);
-  if (!la || la !== normLocal(b.local) || !(a.ini <= (b.fim || b.ini) && (a.fim || a.ini) >= b.ini)) return false;
-  const ha = minutos(a.hora), hb = minutos(b.hora);
-  return ha == null || hb == null || Math.abs(ha - hb) < 120;
+// (0.6.0) a sala é a igreja + o espaço ('' = a própria igreja); sem igreja, o texto do local. O horário vai da hora até a
+// "hora do fim" (sem ela, 2 horas). Recurso: a mesma igreja, horários que se cruzam e um recurso igual (ex.: 🍳 cozinha)
+// (A mesma regra está na Secretaria, em portal.js.)
+// os eventos de antes (só com o texto do local): "Salão paroquial" é o espaço com esse nome, "Matriz São José" é a igreja
+function salaDe(e) {
+  if (e.igreja) return 'i:' + e.igreja + '|' + (e.espaco || '');
+  const t = normLocal(e.local);
+  if (!t) return '';
+  for (const g of igrejas()) {
+    if (normLocal(g.nome) === t) return 'i:' + g.id + '|';
+    const s = (g.espacos || []).find(x => normLocal(x.nome) === t);
+    if (s) return 'i:' + g.id + '|' + s.id;
+  }
+  return 't:' + t;
 }
-const choqueSala = iso => { const evs = eventosDoDia(iso, true); return evs.some((e, i) => evs.some((f, j) => j > i && mesmaSala(e, f))); };
-const marcaConflito = iso => choqueSala(iso) ? ' <span class="ag-conf" title="Dois eventos no mesmo local e horário">🔴</span>'
+const diasCruzam = (a, b) => a.ini <= (b.fim || b.ini) && (a.fim || a.ini) >= b.ini;
+function horasCruzam(a, b) {
+  const ha = minutos(a.hora), hb = minutos(b.hora);
+  if (ha == null || hb == null || a.fim || b.fim) return true;
+  const fa = minutos(a.horaFim) || ha + 120, fb = minutos(b.horaFim) || hb + 120;
+  return ha < fb && hb < fa;
+}
+const mesmaSala = (a, b) => !!salaDe(a) && salaDe(a) === salaDe(b) && diasCruzam(a, b) && horasCruzam(a, b);
+const recursosIguais = (a, b) => a.igreja && a.igreja === b.igreja && diasCruzam(a, b) && horasCruzam(a, b)
+  ? (a.recursos || []).filter(r => (b.recursos || []).indexOf(r) >= 0) : [];
+const choqueSala = iso => { const evs = eventosDoDia(iso, true); return evs.some((e, i) => evs.some((f, j) => j > i && (mesmaSala(e, f) || recursosIguais(e, f).length))); };
+const marcaConflito = iso => choqueSala(iso) ? ' <span class="ag-conf" title="Dois eventos no mesmo local (ou com o mesmo recurso) no mesmo horário">🔴</span>'
   : conflito(iso) ? ' <span class="ag-conf" title="Mais de uma pastoral neste dia">⚠</span>' : '';
 
 function htmlAgenda(aviso, ok) {
@@ -497,16 +624,21 @@ function htmlAgenda(aviso, ok) {
     + (podePor() ? `<option value="_meus"${S.agFiltro === '_meus' ? ' selected' : ''}>Só o que eu posso mudar</option>` : '')
     + (S.publico ? '' : `<option value="_espera"${S.agFiltro === '_espera' ? ' selected' : ''}>⏳ Esperando a secretaria</option>`)
     + ag.pastorais.map(p => `<option value="${esc(p.id)}"${p.id === S.agFiltro ? ' selected' : ''}>${esc(p.nome)}</option>`).join('') + '</select>';
-  const usadas = new Set((ag.eventos || []).map(e => e.pastoral));
+  const usadas = new Set((ag.eventos || []).map(e => e.pastoral)), vistaEsp = S.agVista === 'esp' && temEspacos();
   return `<div class="cartao">${msg(aviso, ok)}
-    <div class="ag-cab"><button type="button" id="agAnt" aria-label="Mês anterior">◀</button><b class="ag-mes">${MESES[m - 1]} de ${a}</b>
+    <div class="ag-cab"><button type="button" id="agAnt" aria-label="Anterior">◀</button><b class="ag-mes">${vistaEsp ? '🚪 Espaços' : `${MESES[m - 1]} de ${a}`}</b>
       <button type="button" id="agProx" aria-label="Próximo mês">▶</button><button type="button" id="agHoje" class="pequeno">Hoje</button><span class="espaco"></span>
-      <div class="abas"><button type="button" data-vista="cal" class="${S.agVista === 'cal' ? 'ativo' : ''}" title="Calendário">🗓</button><button type="button" data-vista="lista" class="${S.agVista === 'lista' ? 'ativo' : ''}" title="Lista">☰</button></div></div>
+      <div class="abas"><button type="button" data-vista="cal" class="${S.agVista === 'cal' ? 'ativo' : ''}" title="Calendário">🗓</button><button type="button" data-vista="lista" class="${S.agVista === 'lista' ? 'ativo' : ''}" title="Lista">☰</button>${temEspacos() ? `<button type="button" data-vista="esp" class="${vistaEsp ? 'ativo' : ''}" title="Espaços: quem ocupa cada sala, hora a hora">🚪</button>` : ''}</div></div>
+    ${!S.publico && meusGrupos().length ? `<div class="abas visao"><button type="button" data-visao="paroquia" class="${visaoGrupo() ? '' : 'ativo'}">⛪ Paróquia</button>
+      <button type="button" data-visao="grupo" class="${visaoGrupo() ? 'ativo' : ''}" title="Só os eventos dos seus grupos (os da paróquia e os internos)">👥 ${meusGrupos().length > 1 ? 'Meus grupos' : esc(nomePastoral(meusGrupos()[0]))}</button></div>` : ''}
     <div class="linha">${filtro}<span class="espaco"></span>${podePor() ? '<button type="button" class="primario" id="agNovo">＋ Novo evento</button>' : ''}</div>
-    ${S.agVista === 'cal' ? htmlCalendario(a, m) : htmlListaMes(a, m)}
+    ${vistaEsp ? htmlEspacos() : S.agVista === 'cal' ? htmlCalendario(a, m) : htmlListaMes(a, m)}
     <p class="pequeno sutil">${podePor() ? `Toque num dia para pôr um evento. Você muda os eventos de: <b>${S.eu.pastorais.map(p => esc(p.nome)).join(', ')}</b>.`
-      : S.publico ? 'Coordena uma pastoral? Clique em <b>Entrar</b> para pôr os eventos dela.' : 'Para pôr eventos, peça à secretaria para ligar a sua pastoral.'} ⚠ = mais de uma pastoral no mesmo dia (pode, mas vale combinar).
-      ${S.publico ? '' : '<br>⏳ = provisório: espera a aprovação da secretaria e só os coordenadores veem. 🔁 = pediram para mudar o dia, a hora ou o local (ou tirar); até a secretaria aprovar, vale o que está aqui.'}</p>
+      : S.publico ? 'Coordena uma pastoral ou faz parte de um grupo? Clique em <b>Entrar</b>.'
+      : ag.membro ? `Você vê os eventos da paróquia${meusGrupos().length ? ` e os internos de <b>${meusGrupos().map(p => esc(nomePastoral(p))).join(', ')}</b>` : ''}, depois de aprovados. Quem põe os eventos é a coordenação do grupo.`
+      : 'Para pôr eventos, peça à secretaria para ligar a sua pastoral.'} ⚠ = mais de uma pastoral no mesmo dia (pode, mas vale combinar).
+      ${!S.publico && !ag.membro ? '<br>👥 = evento interno de um grupo (quem não é do grupo vê só “Ocupado”).' : ''}
+      ${S.publico || ag.membro ? '' : '<br>⏳ = provisório: espera a aprovação da secretaria e só os coordenadores veem. 🔁 = pediram para mudar o dia, a hora ou o local (ou tirar); até a secretaria aprovar, vale o que está aqui.'}</p>
     <div class="ag-legenda">${ag.pastorais.filter(p => usadas.has(p.id)).map(p => `<span><i style="background:${corPastoral(p.id)}"></i>${esc(p.nome)}</span>`).join('')}</div>
     <p class="pequeno sutil" style="margin:12px 0 0">📱 Para abrir mais rápido: no celular, no menu do navegador (⋮ ou ⬆ Compartilhar), toque em <b>Adicionar à tela inicial</b>.</p></div>`;
 }
@@ -540,8 +672,102 @@ function htmlListaMes(a, m) {
   return h || `<p class="sutil">Nada marcado neste mês${S.agFiltro ? ' com este filtro' : ''}.</p>`;
 }
 
+// ------------------------------------------------------------ (0.6.0) 🚪 agenda por espaços (só coordenadores)
+// Uma igreja por vez: colunas = a própria igreja e os espaços dela. Ocupam: os eventos (tracejado = ⏳ esperando ou 🔁 pedido),
+// as celebrações da Agenda e as marcações (que chegam só como "Ocupado"), mandadas pela Secretaria para os próximos 90 dias.
+// (O mesmo desenho está na Secretaria, em portal.js › 🗓 Espaços.)
+const temEspacos = () => !S.publico && S.ag && !S.ag.membro && Array.isArray(S.ag.ocupacoes) && igrejas().length > 0;
+const hhmm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const DUR_CEL = 90;
+function ocupantes(igreja, iso) {
+  const g = igrejaDe(igreja), out = [], pre = 'i:' + igreja + '|';
+  if (!g) return out;
+  const ocup = (S.ag.ocupacoes || []).filter(o => o.igreja === igreja && o.ini === iso).map(o => {
+    const ini = minutos(o.hora);
+    return { col: o.espaco || '', ini, fim: minutos(o.horaFim) > ini ? minutos(o.horaFim) : ini + DUR_CEL, tipo: o.tipo === 'missa' ? 'missa' : 'marc', titulo: o.titulo || 'Ocupado' };
+  });
+  const evs = eventosDoDia(iso, true);
+  // (q.col = a coluna onde o evento ficou: '' = a própria igreja, também nos eventos antigos só com o nome do local)
+  const choca = q => evs.some(f => f !== q.ev && (mesmaSala(q, f) || recursosIguais(q, f).length))
+    || (!q.col && minutos(q.hora) != null && !q.fim && ocup.some(o => !o.col && o.ini < (minutos(q.horaFim) || minutos(q.hora) + 120) && minutos(q.hora) < o.fim));
+  const doEvento = (e, q, extra) => {
+    const sala = salaDe(q);
+    if (sala.indexOf(pre) !== 0 || !diasCruzam({ ini: iso }, q)) return;
+    const h = minutos(q.hora), inteiro = h == null || !!q.fim;
+    out.push(Object.assign({ col: sala.slice(pre.length), inteiro, ini: inteiro ? null : h, fim: inteiro ? null : (minutos(q.horaFim) > h ? minutos(q.horaFim) : h + 120),
+      tipo: 'ev', id: e.id, titulo: e.titulo, sub: e.mascarado ? '' : nomePastoral(e.pastoral), cor: corPastoral(e.pastoral), grupo: e.nivel === 'grupo',
+      recursos: (q.recursos || []).map(r => nomeRecurso(igreja, r)), choque: choca(Object.assign({}, q, { ev: e, col: sala.slice(pre.length) })) }, extra));
+  };
+  for (const e of evs) {
+    doEvento(e, e, { prov: e.situacao === 'provisorio' });
+    if (e.pedido && !e.pedido.cancelar) doEvento(e, Object.assign({}, e, e.pedido), { prov: true, pedido: true });
+  }
+  return out.concat(ocup);
+}
+function faixas(itens) {
+  let fins = [], grupo = [], fimGrupo = -1;
+  const fecha = () => { grupo.forEach(i => i.faixas = fins.length); fins = []; grupo = []; };
+  itens.sort((a, b) => a.ini - b.ini || b.fim - a.fim).forEach(i => {
+    if (i.ini >= fimGrupo) fecha();
+    let f = fins.findIndex(x => x <= i.ini);
+    if (f < 0) { f = fins.length; fins.push(0); }
+    fins[f] = i.fim; i.faixa = f; grupo.push(i); fimGrupo = Math.max(fimGrupo, i.fim);
+  });
+  fecha();
+  return itens;
+}
+const titOcup = i => (i.tipo === 'missa' ? '⛪ ' : '') + (i.pedido ? '🔁 ' : i.prov ? '⏳ ' : '') + (i.grupo ? '👥 ' : '') + i.titulo;
+const dicaOcup = i => [titOcup(i), i.sub, i.inteiro ? 'o dia todo' : hhmm(i.ini) + ' às ' + hhmm(i.fim), i.recursos && i.recursos.length ? '🧰 ' + i.recursos.join(', ') : '',
+  i.pedido ? 'pedido de mudança (ainda não aprovado)' : i.prov ? 'esperando a secretaria' : '', i.choque ? '🔴 choque com outro uso do mesmo espaço, recurso ou com uma celebração' : ''].filter(Boolean).join('\n');
+const classeOcup = i => `eg-it eg-${i.tipo}${i.prov ? ' eg-prov' : ''}${i.choque ? ' eg-choque' : ''}`;
+const attrOcup = i => `class="${classeOcup(i)}" style="${i.cor ? '--c:' + i.cor : ''}" title="${esc(dicaOcup(i))}"${i.id ? ` data-ev="${esc(i.id)}"` : ''}`;
+function htmlGradeDia(cols, itens, dia) {
+  const comHora = itens.filter(i => !i.inteiro), PX = 0.8;
+  let h0 = 7 * 60, h1 = 22 * 60;
+  comHora.forEach(i => { h0 = Math.min(h0, Math.floor(i.ini / 60) * 60); h1 = Math.max(h1, Math.ceil(i.fim / 60) * 60); });
+  h1 = Math.min(h1, 24 * 60);
+  const alto = (h1 - h0) * PX, horas = [];
+  for (let h = h0; h < h1; h += 60) horas.push(`<div class="eg-h" style="top:${(h - h0) * PX}px">${hhmm(h)}</div>`);
+  const col = c => `<div class="eg-col" data-eg-col="${esc(c.id)}" data-eg-dia="${dia}" data-eg-h0="${h0}" style="height:${alto}px">${faixas(comHora.filter(i => i.col === c.id)).map(i =>
+    `<div ${attrOcup(i).replace('style="', `style="top:${(i.ini - h0) * PX}px;height:${Math.max(18, (i.fim - i.ini) * PX - 2)}px;left:calc(${100 * i.faixa / i.faixas}% + 2px);width:calc(${100 / i.faixas}% - 4px);`)}>
+      <b>${i.choque ? '🔴 ' : ''}${hhmm(i.ini)} ${esc(titOcup(i))}</b>${i.sub ? `<small>${esc(i.sub)}</small>` : ''}${i.recursos && i.recursos.length ? `<small>🧰 ${esc(i.recursos.join(', '))}</small>` : ''}</div>`).join('')}</div>`;
+  const temInt = itens.some(i => i.inteiro);
+  return `<div class="eg" style="grid-template-columns:40px repeat(${cols.length}, minmax(110px, 1fr))">
+    <div class="eg-cab"></div>${cols.map(c => `<div class="eg-cab">${esc(c.nome)}</div>`).join('')}
+    ${temInt ? `<div class="eg-cab eg-h-int">dia todo</div>${cols.map(c => `<div class="eg-int">${itens.filter(i => i.inteiro && i.col === c.id).map(i => `<div ${attrOcup(i)}>${i.choque ? '🔴 ' : ''}${esc(titOcup(i))}</div>`).join('')}</div>`).join('')}` : ''}
+    <div class="eg-horas" style="height:${alto}px">${horas.join('')}</div>${cols.map(col).join('')}</div>`;
+}
+function htmlGradeSemana(cols, dias, igreja) {
+  const porDia = dias.map(iso => ocupantes(igreja, iso));
+  const chip = i => `<div ${attrOcup(i)}><small>${i.choque ? '🔴 ' : ''}${i.inteiro ? 'dia todo' : hhmm(i.ini) + '–' + hhmm(i.fim)}</small><b>${esc(titOcup(i))}</b></div>`;
+  return `<div class="eg-rolar"><table class="eg-sem"><thead><tr><th></th>${dias.map(iso => `<th><button type="button" class="link" data-eg-ir="${iso}">${esc(dataCurta(iso))}</button></th>`).join('')}</tr></thead>
+    <tbody>${cols.map(c => `<tr><th>${esc(c.nome)}</th>${porDia.map(its => `<td>${its.filter(i => i.col === c.id).sort((a, b) => (a.inteiro ? -1 : a.ini) - (b.inteiro ? -1 : b.ini)).map(chip).join('') || '<span class="eg-livre">livre</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+const semanaDe = iso => { const [a, m, d] = iso.split('-').map(Number), dom = somaDia(iso, -new Date(a, m - 1, d).getDay()); return Array.from({ length: 7 }, (_, k) => somaDia(dom, k)); };
+function htmlEspacos() {
+  const igs = igrejas();
+  if (!igs.some(g => g.id === S.agEspIgreja)) S.agEspIgreja = igs[0].id;
+  S.agEspRef = S.agEspRef || hojeIso();
+  const g = igrejaDe(S.agEspIgreja), cols = [{ id: '', nome: g.nome }].concat(g.espacos || []);
+  const semana = S.agEspVisao === 'semana', dias = semanaDe(S.agEspRef);
+  return `<div class="linha eg-cab-linha"><select id="agEspIgreja" class="campo" aria-label="Igreja">${igs.map(x => `<option value="${esc(x.id)}"${x.id === g.id ? ' selected' : ''}>${esc(x.nome)}</option>`).join('')}</select>
+      <div class="abas"><button type="button" data-eg-visao="dia" class="${semana ? '' : 'ativo'}">Dia</button><button type="button" data-eg-visao="semana" class="${semana ? 'ativo' : ''}">Semana</button></div>
+      <b>${semana ? esc(dataCurta(dias[0]) + ' a ' + dataCurta(dias[6])) : esc(dataCurta(S.agEspRef))}</b></div>
+    ${semana ? htmlGradeSemana(cols, dias, g.id) : htmlGradeDia(cols, ocupantes(g.id, S.agEspRef), S.agEspRef)}
+    <p class="pequeno sutil eg-leg"><span class="eg-it eg-ev" style="--c:#4f95ec">evento</span> <span class="eg-it eg-ev eg-prov" style="--c:#4f95ec">⏳ esperando / 🔁 pedido</span>
+      <span class="eg-it eg-missa">⛪ celebração</span> <span class="eg-it eg-marc">Ocupado</span> <span class="eg-it eg-ev eg-choque" style="--c:#4f95ec">🔴 choque</span>
+      ${podePor() ? ' Toque num horário livre do dia para pôr um evento ali.' : ''} As celebrações e os “Ocupado” (batizados, casamentos…) vêm da secretaria, para os próximos 90 dias.</p>`;
+}
+
 function ligarAgenda() {
   const ir = async n => {
+    // (0.6.0) 🚪 espaços: ◀ ▶ andam um dia (ou uma semana)
+    if (S.agVista === 'esp' && temEspacos()) {
+      S.agEspRef = n ? somaDia(S.agEspRef || hojeIso(), n * (S.agEspVisao === 'semana' ? 7 : 1)) : hojeIso();
+      S.agMes = S.agEspRef.slice(0, 7);
+      if (S.agMes.slice(0, 4) !== S.ag.ano) { ocupado(true); try { await carregarAgenda(); } catch (e) { return telaEntrar(erroDe(e)); } finally { ocupado(false); } }
+      return telaPrincipal();
+    }
     const [a, m] = S.agMes.split('-').map(Number), d = new Date(a, m - 1 + n, 1);
     S.agMes = n ? isoDe(d.getFullYear(), d.getMonth() + 1, 1).slice(0, 7) : hojeIso().slice(0, 7);
     if (S.agMes.slice(0, 4) !== S.ag.ano) { ocupado(true); try { await carregarAgenda(); } catch (e) { return telaEntrar(erroDe(e)); } finally { ocupado(false); } }
@@ -552,7 +778,9 @@ function ligarAgenda() {
   $('#agProx').onclick = () => ir(1);
   $('#agHoje').onclick = () => ir(0);
   $('#agFiltro').onchange = ev => { S.agFiltro = ev.target.value; telaPrincipal(); };
+  if ($('#agEspIgreja')) $('#agEspIgreja').onchange = ev => { S.agEspIgreja = ev.target.value; telaPrincipal(); };
   document.querySelectorAll('[data-vista]').forEach(b => b.onclick = () => { S.agVista = b.dataset.vista; guardar.por('agVista', S.agVista); telaPrincipal(); });
+  document.querySelectorAll('[data-visao]').forEach(b => b.onclick = () => { S.agVisao = b.dataset.visao; guardar.por('agVisao', S.agVisao); telaPrincipal(); });
   if ($('#agNovo')) $('#agNovo').onclick = () => telaEvento(null, S.agMes === hojeIso().slice(0, 7) ? hojeIso() : S.agMes + '-01');
   const raiz = $('#raiz');
   raiz.onclick = ev => {
@@ -560,6 +788,19 @@ function ligarAgenda() {
     const be = ev.target.closest('[data-ev]');
     if (be) return telaDetalhe(S.ag.eventos.find(e => e.id === be.dataset.ev));
     if (ev.target.closest('[data-lista]')) { S.agVista = 'lista'; return telaPrincipal(); }
+    // (0.6.0) 🚪 espaços
+    const vis = ev.target.closest('[data-eg-visao]'), egIr = ev.target.closest('[data-eg-ir]');
+    if (vis) { S.agEspVisao = vis.dataset.egVisao; return telaPrincipal(); }
+    if (egIr) { S.agEspRef = egIr.dataset.egIr; S.agEspVisao = 'dia'; return telaPrincipal(); }
+    const col = ev.target.closest('[data-eg-col]');
+    if (col && !ev.target.closest('.eg-it')) {
+      if (!podePor()) return;
+      const m = +col.dataset.egH0 + Math.floor((ev.clientY - col.getBoundingClientRect().top) / 0.8 / 30) * 30;
+      const p = S.eu.pastorais.find(x => x.id === S.agFiltro) || S.eu.pastorais.find(x => x.id !== 'paroquia') || S.eu.pastorais[0];
+      return telaEvento(null, col.dataset.egDia, '', { titulo: '', ini: col.dataset.egDia, fim: '', hora: hhmm(m), horaFim: hhmm(Math.min(23 * 60 + 30, m + 120)),
+        local: '', igreja: S.agEspIgreja, espaco: col.dataset.egCol, recursos: [], pastoral: p.id, desc: '' });
+    }
+    if (ev.target.closest('.eg-it')) return;
     const nd = ev.target.closest('[data-novo-dia]');
     if (nd) return telaEvento(null, nd.dataset.novoDia);
     const dia = ev.target.closest('.ag-dia[data-dia]');
@@ -569,16 +810,20 @@ function ligarAgenda() {
 
 // o que já está marcado no mesmo dia (de outras pastorais), para quem está pondo um evento;
 // (0.4.0) primeiro, o que ocupa o MESMO local no mesmo horário (de qualquer pastoral)
-function avisoDoDia(ini, fim, pastoral, id, hora, local) {
-  const outros = [], sala = [], q = { ini, fim, hora, local };
-  for (let d = ini; d && d <= (fim || ini) && outros.length + sala.length < 12; d = somaDia(d, 1))
+// q = { ini, fim, hora, horaFim, local, igreja, espaco, recursos }
+function avisoDoDia(q, pastoral, id) {
+  const outros = [], sala = [], rec = [], fim = q.fim;
+  for (let d = q.ini; d && d <= (fim || q.ini) && outros.length + sala.length + rec.length < 12; d = somaDia(d, 1))
     eventosDoDia(d, true).forEach(e => {
-      if (e.id === id || outros.includes(e) || sala.includes(e)) return;
-      if (mesmaSala(q, e)) sala.push(e); else if (e.pastoral !== pastoral) outros.push(e);
+      if (e.id === id || outros.includes(e) || sala.includes(e) || rec.some(x => x.e === e)) return;
+      const r = recursosIguais(q, e);
+      if (mesmaSala(q, e)) sala.push(e); else if (r.length) rec.push({ e, r }); else if (e.pastoral !== pastoral) outros.push(e);
     });
-  const item = e => `<b>${esc(e.titulo)}</b> (${esc(nomePastoral(e.pastoral))}${e.hora ? ', ' + esc(e.hora) : ''})`;
-  return (sala.length ? `<span class="ag-sala">🔴 <b>${esc(local)}</b> já está ocupado nesse horário: ${sala.map(item).join('; ')}. Escolha outro horário ou local, ou combine antes com a outra pastoral.</span><br>` : '')
-    + (outros.length ? `⚠ Também marcado ${fim && fim > ini ? 'nesses dias' : 'neste dia'}: ${outros.map(item).join('; ')}. Pode pôr assim mesmo.` : '');
+  const item = e => `<b>${esc(e.titulo)}</b> (${esc(nomePastoral(e.pastoral))}${e.hora ? ', ' + esc(horaTxt(e)) : ''})`;
+  const g = igrejaDe(q.igreja), lugar = g ? g.nome + (q.espaco ? ' · ' + (((g.espacos || []).find(s => s.id === q.espaco) || {}).nome || '') : '') : q.local;
+  return (sala.length ? `<span class="ag-sala">🔴 <b>${esc(lugar)}</b> já está ocupado nesse horário: ${sala.map(item).join('; ')}. Escolha outro horário ou local, ou combine antes com a outra pastoral.</span><br>` : '')
+    + (rec.length ? `<span class="ag-sala">🔴 <b>Recurso já reservado</b> nesse horário: ${rec.map(x => `${esc(x.r.map(id => nomeRecurso(q.igreja, id)).join(', '))} — ${item(x.e)}`).join('; ')}. Combine antes com a outra pastoral.</span><br>` : '')
+    + (outros.length ? `⚠ Também marcado ${fim && fim > q.ini ? 'nesses dias' : 'neste dia'}: ${outros.map(item).join('; ')}. Pode pôr assim mesmo.` : '');
 }
 
 // ------------------------------------------------------------ 📝 relatório das atividades do mês (por pastoral)
@@ -777,6 +1022,95 @@ function ligarReunioes() {
   });
 }
 
+// ------------------------------------------------------------ 👥 membros dos grupos (0.6.0)
+// coordenador = coordena um grupo, cuida de uma função da escala ou muda tudo; membro só vê (o que já foi aprovado)
+const ehCoord = () => !!(S.eu && (S.eu.admin || (S.eu.pastorais || []).length || (S.eu.funcoes || []).length));
+// o link de convite que veio no endereço (?convite=…): no Google, pela google.script.url; no simulador, pelo próprio endereço
+function lerConvite() {
+  return new Promise(ok => {
+    try { google.script.url.getLocation(l => ok((l && l.parameter && l.parameter.convite) || '')); }
+    catch (_) { ok(new URLSearchParams(location.search).get('convite') || ''); }
+  });
+}
+// quem já entrou e abriu um convite: pede para ser membro (ou já é)
+function htmlConviteAberto() {
+  const g = S.conviteGrupo;
+  if (!g || S.publico) return '';
+  const ja = (S.eu.coordena || []).some(x => x.id === g.id) ? 'Você já coordena este grupo.'
+    : ((S.eu.membroDe || []).find(x => x.id === g.id) || {}).situacao === 'ativo' ? 'Você já é membro deste grupo.'
+    : ((S.eu.membroDe || []).find(x => x.id === g.id) || {}).situacao === 'pendente' ? 'Seu pedido já está com a coordenação do grupo.' : '';
+  return `<div class="cartao convite"><b>📨 Convite para o grupo ${esc(g.nome)}</b><br>
+    ${ja ? `<span class="pequeno">${ja}</span> <button type="button" class="link" id="bConviteFechar">Fechar</button>`
+      : `<span class="pequeno">Peça para entrar: a coordenação do grupo aprova.</span>
+      <div class="linha"><button type="button" class="primario" id="bConvitePedir">Pedir para entrar no grupo</button><button type="button" id="bConviteFechar">Agora não</button></div>`}</div>`;
+}
+function ligarConviteAberto() {
+  const fechar = () => { S.convite = ''; S.conviteGrupo = null; };
+  if ($('#bConviteFechar')) $('#bConviteFechar').onclick = () => { fechar(); telaPrincipal(); };
+  if ($('#bConvitePedir')) $('#bConvitePedir').onclick = async () => {
+    ocupado(true);
+    try { const r = await chamar('pedirGrupo', { token: S.token, convite: S.convite }); fechar(); await iniciarSessao(); telaPrincipal(r.msg, true); }
+    catch (e) { if (e && e.sair) return telaEntrar(erroDe(e)); telaPrincipal(erroDe(e)); }
+    finally { ocupado(false); }
+  };
+}
+const linkConvite = (g, url) => (url || S.urlPortal || (location.origin + location.pathname)) + '?convite=' + encodeURIComponent(g.convite);
+const textoConvite = (g, url) => `Convite para entrar no grupo ${g.nome} no portal das pastorais${S.info && S.info.paroquia ? ' da ' + S.info.paroquia : ''}. `
+  + `Abra o link, faça o seu cadastro e a coordenação do grupo libera a sua entrada: ${linkConvite(g, url)}`;
+function htmlMembros(aviso, ok) {
+  const M = S.mem;
+  if (!M) return `<div class="cartao"><h2>👥 Membros</h2>${msg('Carregando…')}</div>`;
+  if (M.erro) return `<div class="cartao"><h2>👥 Membros</h2>${msg(M.erro)}<button type="button" id="memTentar">Tentar de novo</button></div>`;
+  const pessoa = (g, p, botoes) => `<div class="mem-p"><div><b>${esc(p.nome)}</b> <span class="pequeno sutil">${esc(p.email)}</span>
+      ${p.recado ? `<br><span class="pequeno">“${esc(p.recado)}”</span>` : ''}${p.porNome ? `<br><span class="pequeno sutil">aprovado por ${esc(p.porNome)}${p.em ? ', ' + esc(quando(p.em)) : ''}</span>` : p.em ? `<br><span class="pequeno sutil">pediu em ${esc(quando(p.em))}</span>` : ''}</div>
+    <div class="linha">${botoes.map(([a, t, c]) => `<button type="button" data-mem="${a}" data-g="${esc(g.id)}" data-id="${esc(p.id)}"${c ? ` class="${c}"` : ''}>${t}</button>`).join('')}</div></div>`;
+  return `<div class="cartao"><h2>👥 Membros</h2>${msg(aviso, ok)}
+    <p class="pequeno sutil">Mande o link de convite do grupo por WhatsApp ou e-mail. Quem abrir faz o cadastro, e você aprova aqui (a secretaria não precisa).
+      Os membros veem os eventos da paróquia e os eventos <b>internos</b> do grupo, depois de aprovados. Não põem eventos nem veem a escala.</p>
+    ${M.grupos.map(g => `<div class="mem-g">
+      <h3>${esc(g.nome)}</h3>
+      <div class="pequeno sutil">Coordenação: ${esc((g.coordenadores || []).join(', ') || '—')}</div>
+      <div class="mem-link"><input readonly value="${esc(linkConvite(g, M.urlPortal))}" aria-label="Link de convite">
+        <div class="linha"><button type="button" data-mem="copiar" data-g="${esc(g.id)}">📋 Copiar o link</button>
+          <a class="botao" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(textoConvite(g, M.urlPortal))}">WhatsApp ↗</a>
+          <a class="botao" href="mailto:?subject=${encodeURIComponent('Convite: grupo ' + g.nome)}&body=${encodeURIComponent(textoConvite(g, M.urlPortal))}">✉ E-mail</a>
+          <span class="espaco"></span><button type="button" class="link" data-mem="novoConvite" data-g="${esc(g.id)}" title="Cria outro link; o antigo para de valer">🔄 Trocar o link</button></div></div>
+      <h4>🙋 Pedindo para entrar (${g.pendentes.length})</h4>
+      ${g.pendentes.length ? g.pendentes.map(p => pessoa(g, p, [['aprovar', '✔ Aprovar', 'primario'], ['recusar', 'Recusar']])).join('') : '<p class="pequeno sutil">Ninguém esperando.</p>'}
+      <h4>👥 Membros (${g.membros.length})</h4>
+      ${g.membros.length ? g.membros.map(p => pessoa(g, p, [['tirar', 'Tirar do grupo']])).join('') : '<p class="pequeno sutil">Ainda nenhum membro.</p>'}
+    </div>`).join('')}</div>`;
+}
+async function carregarMembros() {
+  try { S.mem = await chamar('membros', { token: S.token }); S.memN = S.mem.grupos.reduce((n, g) => n + g.pendentes.length, 0); }
+  catch (e) { if (e && e.sair) throw e; S.mem = { erro: erroDe(e) }; }
+}
+function ligarMembros() {
+  const recarregar = async (aviso, ok) => {
+    ocupado(true);
+    try { await carregarMembros(); telaPrincipal(aviso, ok); } catch (e) { telaEntrar(erroDe(e)); } finally { ocupado(false); }
+  };
+  if (!S.mem) return recarregar();
+  if ($('#memTentar')) return $('#memTentar').onclick = () => recarregar();
+  document.querySelectorAll('[data-mem]').forEach(b => b.onclick = async () => {
+    const g = S.mem.grupos.find(x => x.id === b.dataset.g), acao = b.dataset.mem;
+    if (acao === 'copiar') {
+      const t = linkConvite(g, S.mem.urlPortal);
+      try { await navigator.clipboard.writeText(t); b.textContent = '✔ Copiado'; }
+      catch (_) { const i = b.closest('.mem-link').querySelector('input'); i.select(); document.execCommand('copy'); b.textContent = '✔ Copiado'; }
+      return;
+    }
+    const p = [...g.pendentes, ...g.membros].find(x => x.id === b.dataset.id);
+    if (acao === 'novoConvite' && !confirm('Criar um link novo? Quem tem o link antigo não vai conseguir mais usar.')) return;
+    if (acao === 'recusar' && !confirm(`Recusar o pedido de ${p.nome}?`)) return;
+    if (acao === 'tirar' && !confirm(`Tirar ${p.nome} do grupo ${g.nome}? A pessoa deixa de ver os eventos internos.`)) return;
+    ocupado(true);
+    try { const r = await chamar('membroDecidir', { token: S.token, grupo: g.id, id: b.dataset.id || '', acao }); await carregarMembros(); telaPrincipal(r.msg, true); }
+    catch (e) { if (e && e.sair) return telaEntrar(erroDe(e)); telaPrincipal(erroDe(e)); }
+    finally { ocupado(false); }
+  });
+}
+
 // ------------------------------------------------------------ 📲 pôr o evento na agenda do celular
 const icsTxt = s => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 const icsData = (iso, h) => iso.replace(/-/g, '') + (h ? 'T' + h.replace(':', '') + '00' : '');
@@ -784,7 +1118,7 @@ function horasDepois(iso, h, n) { const [a, m, d] = iso.split('-').map(Number), 
   return { iso: isoDe(t.getFullYear(), t.getMonth() + 1, t.getDate()), hora: String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') }; }
 // um dia com hora: das "hora" até 2 horas depois; vários dias (ou sem hora): dias inteiros, com a hora escrita nos detalhes
 function datasDoEvento(ev) {
-  if (ev.hora && !ev.fim) { const f = horasDepois(ev.ini, ev.hora, 2); return { ini: icsData(ev.ini, ev.hora), fim: icsData(f.iso, f.hora), dia: false }; }
+  if (ev.hora && !ev.fim) { const f = ev.horaFim ? { iso: ev.ini, hora: ev.horaFim } : horasDepois(ev.ini, ev.hora, 2); return { ini: icsData(ev.ini, ev.hora), fim: icsData(f.iso, f.hora), dia: false }; }
   return { ini: icsData(ev.ini), fim: icsData(somaDia(ev.fim || ev.ini, 1)), dia: true };
 }
 const paroquiaNome = () => (S.info && S.info.paroquia) || '';
@@ -817,7 +1151,7 @@ function htmlSituacao(ev) {
   if (ev.situacao === 'provisorio') h = '⏳ <b>Provisório</b>: espera a aprovação da secretaria. Por enquanto só os coordenadores veem.';
   else if (ev.situacao === 'recusado') h = `✖ <b>A secretaria não aprovou este evento</b>${mot(r)}. Só a sua pastoral vê. Mude e salve para pedir de novo, ou apague.`;
   else if (p && p.cancelar) h = `🔁 <b>${esc(p.porNome || 'A pastoral')} pediu para tirar este evento.</b> Até a secretaria aprovar, ele continua no calendário.`;
-  else if (p) h = `🔁 <b>Mudança pedida</b> por ${esc(p.porNome || '—')}: 📅 ${periodo(p)}${p.hora ? ' · 🕒 ' + esc(p.hora) : ''}${p.local ? ' · 📍 ' + esc(p.local) : ''}.<br>Até a secretaria aprovar, vale o que está acima.`;
+  else if (p) h = `🔁 <b>Mudança pedida</b> por ${esc(p.porNome || '—')}: 📅 ${periodo(p)}${p.hora ? ' · 🕒 ' + esc(horaTxt(p)) : ''}${p.local ? ' · 📍 ' + esc(p.local) : ''}${recursosTxt(p) ? ' · 🧰 ' + esc(recursosTxt(p)) : ''}.<br>Até a secretaria aprovar, vale o que está acima.`;
   else if (ev.ajuste && ev.meu) { const a = ev.ajuste.de || {};
     h = `✅ <b>A secretaria aprovou com um ajuste.</b> Pedido: ${periodo(a)}${a.hora ? ' às ' + esc(a.hora) : ''}${a.local ? ', ' + esc(a.local) : ''}. Ficou como está acima.`; }
   else if (r && ev.meu) h =`A secretaria não aprovou ${r.cancelar ? 'o pedido para tirar o evento' : `a mudança para ${periodo(r)}${r.hora ? ' às ' + esc(r.hora) : ''}${r.local ? ', ' + esc(r.local) : ''}`}${mot(r)}.`;
@@ -832,14 +1166,16 @@ function telaDetalhe(ev) {
     : ev.pastoral === 'paroquia' ? 'Só a secretaria muda este evento.' : `Só a ${esc(nomePastoral(ev.pastoral))} ou a secretaria mudam este evento.`;
   $('#raiz').innerHTML = `<div class="cartao ag-det"><h2>${esc(ev.titulo)}</h2>
     <p><span class="ag-legenda"><span><i style="background:${corPastoral(ev.pastoral)}"></i>${esc(nomePastoral(ev.pastoral))}${ev.origem === 'sec' ? ' · 🎉 evento da paróquia' : ev.origem === 'reu' ? ' · 🤝 reunião' : ''}${ev.jubilar ? ' · 🚶 peregrinação do ' + esc(jubileu().nome || 'Ano Jubilar') : ''}</span></span></p>
-    <p>📅 ${periodo(ev)}${ev.hora ? ' · 🕒 ' + esc(ev.hora) : ''}${ev.local ? '<br>📍 ' + esc(ev.local) : ''}</p>
+    <p>📅 ${periodo(ev)}${ev.hora ? ' · 🕒 ' + esc(horaTxt(ev)) : ''}${ev.local ? '<br>📍 ' + esc(ev.local) : ''}${recursosTxt(ev) && !S.publico ? '<br>🧰 Vai usar: ' + esc(recursosTxt(ev)) : ''}
+      ${ev.nivel === 'grupo' ? '<br>👥 <b>Interno do grupo</b> (não aparece para quem não entra)' : ''}</p>
     ${htmlSituacao(ev)}
     ${ev.desc ?`<p style="white-space:pre-wrap">${esc(ev.desc)}</p>` : ''}
-    <div class="linha" style="margin:12px 0">
+    <div class="linha" style="margin:12px 0"${ev.mascarado ? ' hidden' : ''}>
       <button type="button" id="agIcs" class="primario" title="Baixa o evento: no celular, abra o arquivo e ele vai para a agenda">📲 Pôr na agenda do celular</button>
       <a class="botao" id="agGoogle" href="${esc(linkGoogleAgenda(ev))}" target="_blank" rel="noopener">Google Agenda ↗</a>
     </div>
-    ${S.publico ? '' : `<p class="pequeno sutil">${ev.origem === 'sec' || ev.origem === 'reu' ? '' : `Posto por ${esc(ev.autorNome || '—')}${ev.porNome && ev.em ? ` · última mudança: ${esc(ev.porNome)}, ${esc(quando(ev.em))}` : ''}.<br>`}
+    ${ev.mascarado ? `<p class="pequeno sutil">👥 Evento interno de ${esc(nomePastoral(ev.pastoral))}: só os membros do grupo veem os detalhes. Aparece aqui para ninguém marcar outra coisa no mesmo lugar e horário.</p>`
+    : S.publico || (S.ag && S.ag.membro) ? '' : `<p class="pequeno sutil">${ev.origem === 'sec' || ev.origem === 'reu' ? '' : `Posto por ${esc(ev.autorNome || '—')}${ev.porNome && ev.em ? ` · última mudança: ${esc(ev.porNome)}, ${esc(quando(ev.em))}` : ''}.<br>`}
       ${ev.meu ? '' : quemMuda}</p>`}
     <div class="linha"><button type="button" id="agVoltar">◀ Voltar</button><span class="espaco"></span>
       ${ev.meu ? '<button type="button" id="agMudar">✏ Mudar ou apagar</button>' : ''}</div></div>`;
@@ -848,16 +1184,20 @@ function telaDetalhe(ev) {
   if ($('#agMudar')) $('#agMudar').onclick = () => telaEvento(ev);
 }
 
-function telaEvento(ev, dia, aviso) {
+// rascunho = o que a pessoa escreveu num evento novo que não salvou (volta preenchido, com o erro)
+function telaEvento(ev, dia, aviso, rascunho) {
   const novo = !ev;
   $('#raiz').onclick = null;
   if (!novo && !ev.meu) return telaDetalhe(ev);
-  const e0 = ev || { titulo: '', ini: dia, fim: '', hora: '', local: '', pastoral: (S.eu.pastorais.find(p => p.id === S.agFiltro) || S.eu.pastorais.find(p => p.id !== 'paroquia') || S.eu.pastorais[0]).id, desc: '' };
+  const e0 = ev || rascunho || { titulo: '', ini: dia, fim: '', hora: '', local: '', pastoral: (S.eu.pastorais.find(p => p.id === S.agFiltro) || S.eu.pastorais.find(p => p.id !== 'paroquia') || S.eu.pastorais[0]).id, desc: '' };
   // (0.3.0) num aprovado com mudança pedida, o formulário mostra o que foi pedido (para ajustar o pedido)
-  const e = e0.pedido && !e0.pedido.cancelar ? Object.assign({}, e0, { ini: e0.pedido.ini, fim: e0.pedido.fim || '', hora: e0.pedido.hora || '', local: e0.pedido.local || '' }) : e0;
+  const e = e0.pedido && !e0.pedido.cancelar ? Object.assign({}, e0, { ini: e0.pedido.ini, fim: e0.pedido.fim || '', hora: e0.pedido.hora || '', horaFim: e0.pedido.horaFim || '',
+    local: e0.pedido.local || '', igreja: e0.pedido.igreja || '', espaco: e0.pedido.espaco || '', recursos: e0.pedido.recursos || [] }) : e0;
   const admin = !!(S.eu && S.eu.admin), aprovadoJa = !novo && !ev.situacao;
+  // (0.6.0) com igrejas na lista: igreja → espaço → recursos dela; "outro lugar" = o texto livre de antes
+  const igs = igrejas(), igIni = e.igreja && igrejaDe(e.igreja) ? e.igreja : (ev || rascunho) && e.local ? '' : (igs[0] || {}).id || '';
   const regra = admin ? '' : novo ? 'O evento fica ⏳ provisório (só os coordenadores veem) até a secretaria aprovar.'
-    : aprovadoJa ? 'Nome, pastoral e detalhes mudam na hora. <b>Dia, hora e local</b> vão para a aprovação da secretaria; até lá, vale o que está aprovado.'
+    : aprovadoJa ? 'Nome, pastoral e detalhes mudam na hora. <b>Dia, horário, lugar e recursos</b> vão para a aprovação da secretaria; até lá, vale o que está aprovado.'
     : 'Continua ⏳ provisório até a secretaria aprovar.';
   $('#raiz').innerHTML = `<div class="cartao"><h2>${novo ? '＋ Novo evento' : '✏ Mudar evento'}</h2>${msg(aviso)}
     ${novo ? '' : htmlSituacao(ev)}${regra ? `<p class="pequeno sutil">${regra}</p>` : ''}
@@ -868,9 +1208,17 @@ function telaEvento(ev, dia, aviso) {
         <label>Dia <input name="ini" type="date" required value="${esc(e.ini)}"></label>
         <label>Até (se for mais de um dia) <input name="fim" type="date" value="${esc(e.fim)}"></label>
         <label>Hora (opcional) <input name="hora" type="time" value="${esc(e.hora)}"></label>
+        <label>Até que horas <input name="horaFim" type="time" value="${esc(e.horaFim || '')}" title="Para saber até quando o espaço fica ocupado (sem ela, contam 2 horas)"></label>
       </div>
-      <label>Local (opcional) <input name="local" maxlength="120" value="${esc(e.local)}" list="agLocais" autocomplete="off" placeholder="${locais().length ? 'Escolha da lista ou escreva' : 'Ex.: Salão paroquial, Capela NSF'}"></label>
+      ${igs.length ? `<div class="linha">
+        <label>Igreja <select name="igreja">${igs.map(g => `<option value="${esc(g.id)}"${g.id === igIni ? ' selected' : ''}>${esc(g.nome)}</option>`).join('')}<option value=""${igIni ? '' : ' selected'}>Outro lugar…</option></select></label>
+        <label id="agEspLbl">Espaço <select name="espaco"></select></label></div>
+        <div id="agRec" class="ag-rec"></div>` : ''}
+      <label id="agLocalLbl">${igs.length ? 'Qual lugar' : 'Local (opcional)'} <input name="local" maxlength="120" value="${esc(e.igreja ? '' : e.local)}" list="agLocais" autocomplete="off" placeholder="${locais().length ? 'Escolha da lista ou escreva' : 'Ex.: Salão paroquial, Capela NSF'}"></label>
       <datalist id="agLocais">${locais().map(l => `<option value="${esc(l)}">`).join('')}</datalist>
+      <fieldset class="ag-nivel" id="agNivel"><legend>Quem vê</legend>
+        <label class="chk"><input type="radio" name="nivel" value="paroquia"${e.nivel === 'grupo' ? '' : ' checked'}><span>⛪ <b>Evento da paróquia</b>: depois de aprovado, todos veem (também sem entrar)</span></label>
+        <label class="chk"><input type="radio" name="nivel" value="grupo"${e.nivel === 'grupo' ? ' checked' : ''}><span>👥 <b>Interno do grupo</b>: só quem entra no portal vê. Por usar a igreja, também passa pela secretaria</span></label></fieldset>
       <label>Detalhes (opcional) <textarea name="desc" maxlength="1000" style="min-height:5em">${esc(e.desc)}</textarea></label>
       ${jubileu().ligado ? `<label class="chk"><input type="checkbox" name="jubilar"${e.jubilar ? ' checked' : ''}><span>🚶 É a <b>peregrinação</b> da pastoral no ${esc(jubileu().nome || 'Ano Jubilar')}</span></label>` : ''}
       <p class="ag-aviso" id="agAviso"></p>
@@ -879,8 +1227,27 @@ function telaEvento(ev, dia, aviso) {
         ${novo ? '' : `<button type="button" id="agApagar">${aprovadoJa && !admin ? '🗑 Pedir para tirar' : '🗑 Apagar'}</button>`}</div>
     </form></div>`;
   const f = $('#fEv');
-  const conferir = () => { $('#agAviso').innerHTML = avisoDoDia(f.ini.value, f.fim.value, f.pastoral.value, e.id, f.hora.value, f.local.value); };
-  ['ini', 'fim', 'pastoral', 'hora', 'local'].forEach(k => f[k].addEventListener('change', conferir));
+  const recMarcados = () => Array.from(f.querySelectorAll('input[name=rec]:checked')).map(x => x.value);
+  const lugar = () => {
+    const ig = f.igreja ? f.igreja.value : '';
+    return ig ? { igreja: ig, espaco: f.espaco.value, recursos: recMarcados(), local: '' } : { igreja: '', espaco: '', recursos: [], local: f.local.value };
+  };
+  // espaços e recursos da igreja escolhida (ao trocar de igreja, os recursos marcados que ela também tem continuam)
+  const montarLugar = (primeira) => {
+    if (!f.igreja) return;
+    const g = igrejaDe(f.igreja.value), antes = primeira ? (e.recursos || []) : recMarcados();
+    $('#agEspLbl').hidden = !g; $('#agLocalLbl').hidden = !!g;
+    f.espaco.innerHTML = g ? `<option value="">A própria igreja</option>` + (g.espacos || []).map(s => `<option value="${esc(s.id)}"${primeira && s.id === e.espaco ? ' selected' : ''}>${esc(s.nome)}</option>`).join('') : '';
+    $('#agRec').innerHTML = g && (g.recursos || []).length ? `<span class="pequeno">Vai usar:</span> ` + g.recursos.map(r =>
+      `<label class="chk"><input type="checkbox" name="rec" value="${esc(r.id)}"${antes.indexOf(r.id) >= 0 ? ' checked' : ''}><span>${esc(r.nome)}</span></label>`).join('') : '';
+  };
+  // a paróquia (secretaria) não tem evento interno
+  const montarNivel = () => { $('#agNivel').hidden = f.pastoral.value === 'paroquia'; };
+  const conferir = () => { $('#agAviso').innerHTML = avisoDoDia(Object.assign({ ini: f.ini.value, fim: f.fim.value, hora: f.hora.value, horaFim: f.horaFim.value }, lugar()), f.pastoral.value, e.id); };
+  montarLugar(true); montarNivel();
+  ['ini', 'fim', 'pastoral', 'hora', 'horaFim', 'local'].forEach(k => f[k].addEventListener('change', conferir));
+  f.pastoral.addEventListener('change', montarNivel);
+  if (f.igreja) { f.igreja.addEventListener('change', () => { montarLugar(false); conferir(); }); f.espaco.addEventListener('change', conferir); $('#agRec').addEventListener('change', conferir); }
   f.local.addEventListener('input', conferir);
   conferir();
   $('#agCancelar').onclick = () => telaPrincipal();
@@ -897,11 +1264,12 @@ function telaEvento(ev, dia, aviso) {
   };
   f.onsubmit = async evt => {
     evt.preventDefault();
-    const dados = { id: e.id || '', titulo: f.titulo.value, pastoral: f.pastoral.value, ini: f.ini.value, fim: f.fim.value, hora: f.hora.value, local: f.local.value, desc: f.desc.value,
-      jubilar: f.jubilar ? f.jubilar.checked : !!e.jubilar };
+    const dados = Object.assign({ id: e.id || '', titulo: f.titulo.value, pastoral: f.pastoral.value, ini: f.ini.value, fim: f.fim.value, hora: f.hora.value,
+      horaFim: f.hora.value ? f.horaFim.value : '', desc: f.desc.value, nivel: (f.querySelector('input[name=nivel]:checked') || {}).value || 'paroquia',
+      jubilar: f.jubilar ? f.jubilar.checked : !!e.jubilar }, lugar());
     ocupado(true);
     try { await depois(await chamar('agendaSalvar', { token: S.token, evento: dados })); }
-    catch (x) { if (x && x.sair) return telaEntrar(erroDe(x)); telaEvento(ev ? Object.assign({}, ev, dados, { pedido: null }) : null, dados.ini, erroDe(x)); if (!ev) { const g = $('#fEv'); Object.keys(dados).forEach(k => { if (g[k] && g[k].type === 'checkbox') g[k].checked = !!dados[k]; else if (g[k]) g[k].value = dados[k]; }); } }
+    catch (x) { if (x && x.sair) return telaEntrar(erroDe(x)); telaEvento(ev ? Object.assign({}, ev, dados, { pedido: null }) : null, dados.ini, erroDe(x), ev ? null : dados); }
     finally { ocupado(false); }
   };
 }
@@ -911,7 +1279,10 @@ window.addEventListener('beforeunload', ev => { if (Object.keys(S.mudancas).leng
 // ------------------------------------------------------------ começo
 (async () => {
   try { S.info = await chamar('info'); mostrarParoquia(S.info.paroquia, S.info.brasao, S.info.logo2); } catch (_) { S.info = { funcoes: [] }; }
-  if (!S.token) return S.info.agendaAberta && guardar.ler('verAgenda') ? verAgendaAberta() : telaEntrar();
+  // (0.6.0) 📨 abriu um link de convite de grupo
+  S.convite = await lerConvite();
+  if (S.convite) try { S.conviteGrupo = (await chamar('conviteInfo', { convite: S.convite })).grupo; } catch (e) { S.conviteErro = erroDe(e); S.convite = ''; }
+  if (!S.token) return S.conviteGrupo ? telaCadastroConvite() : S.info.agendaAberta && guardar.ler('verAgenda') ? verAgendaAberta() : telaEntrar();
   try { await iniciarSessao(); } catch (e) { telaEntrar(erroDe(e)); }
 })();
 </script>

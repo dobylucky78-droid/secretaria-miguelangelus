@@ -34,10 +34,21 @@
  *  reunioes.json    (0.5.0) 🤝 reuniões (CPP…): pauta, presença por pastoral, ata e encaminhamentos com ✔ feito (ver reunioes_ abaixo)
  * (0.5.0) Ano Jubilar (props 'jubileu' { ligado, nome, de, ate }): evento com jubilar = 🚶 peregrinação de uma pastoral.
  * (0.4.0) espaços da paróquia (props 'locais'): a lista que a Secretaria manda, para o campo Local e para avisar choque de sala.
+ * (0.6.0) igrejas (props 'igrejas'): [{ id, nome, espacos: [{ id, nome }], recursos: [{ id, nome }] }], vindas da Agenda da Secretaria
+ *         (matriz e capelas). No evento: igreja, espaco ('' = a própria igreja), recursos [ids] (cozinha, estacionamento, som externo…),
+ *         horaFim (até que horas) e nivel: 'paroquia' (todos veem, depois de aprovado) | 'grupo' (interno: só quem entra no portal).
+ *         Com igreja, "local" = "Igreja · Espaço" (para o .ics, os avisos e quem ainda lê só o local). Os "locais" soltos continuam
+ *         para os lugares fora das igrejas. Mudar igreja, espaço, recursos ou o horário de um aprovado também vai para a aprovação.
+ * (0.6.0) 👥 membros: u.membros { pid: { situacao, em, por, porNome } }, aprovados pela coordenação do grupo (link de convite,
+ *         props 'convites'). Membro vê os aprovados da paróquia e os internos aprovados dos grupos dele; não propõe nem vê a escala.
+ *         Coordenador vê o interno de outro grupo só como "Ocupado". Na aba 👥 Membros, a coordenação vê nome e e-mail de quem pediu.
+ * (0.6.0) ocupacoes.json { em, itens: [{ igreja, espaco, ini, hora, horaFim, tipo: 'missa'|'ocupado', titulo }] }: a Secretaria manda
+ *         (ocupacoesSalvar) as Missas da Agenda e as marcações dos próximos 90 dias; marcação vai só como "Ocupado". Só os
+ *         coordenadores recebem (na agenda), para ver na 🗓 grade de espaços onde ainda cabe um evento.
  * LGPD: só nome e e-mail de quem acessa; nas escalas, só nomes. Funções de menores (coroinhas) vão com o 1º nome e a inicial.
  */
 
-const VERSAO_PORTAL = '0.5.0';
+const VERSAO_PORTAL = '0.6.0';
 const PASTA_PORTAL = 'MiguelAngelus Portal';
 const SESSAO_SEG = 6 * 3600;           // a sessão dura 6 horas (limite do CacheService)
 const ITERACOES = 1000;                // PBKDF2-HMAC-SHA256
@@ -219,7 +230,7 @@ function senhaProvisoria_() {
 // ---------------------------------------------------------------- usuários e sessões
 const usuarios_ = () => ler_('usuarios.json', []);
 const publico_ = u => ({ id: u.id, nome: u.nome, email: u.email, situacao: u.situacao, funcoes: u.funcoes || [], pedido: u.pedido || {},
-  pastorais: u.pastorais || [], admin: !!u.admin,
+  pastorais: u.pastorais || [], admin: !!u.admin, membros: u.membros || {},
   criado: u.criado, aprovado: u.aprovado || '', ultimo: u.ultimo || '', trocarSenha: !!u.trocarSenha });
 
 function sessao_(d) {
@@ -261,9 +272,12 @@ const eventos_ = () => ler_('agenda.json', { eventos: [] }).eventos || [];
 const doAno_ = (e, ano) => e.ini.slice(0, 4) <= ano && (e.fim || e.ini).slice(0, 4) >= ano;
 // (0.3.0) aprovação da secretaria: o que as coordenações põem fica ⏳ provisório (só quem entra vê) até ela aprovar;
 // num evento aprovado, dia, hora e local viram pedido (vale o aprovado até ela decidir); nome e detalhes mudam na hora.
-const QUANDO_ = ['ini', 'fim', 'hora', 'local'];
+// (0.6.0) também até que horas, a igreja, o espaço e os recursos (usam a igreja: a secretaria confere os choques)
+const QUANDO_ = ['ini', 'fim', 'hora', 'horaFim', 'local', 'igreja', 'espaco', 'recursos'];
 const aprovado_ = e => !e.situacao;
 const mudouQuando_ = (a, b) => QUANDO_.some(k => String(a[k] || '') !== String(b[k] || ''));
+const vazioQuando_ = k => k === 'recursos' ? [] : '';
+const soQuando_ = x => { const o = {}; QUANDO_.forEach(k => { o[k] = x[k] || vazioQuando_(k); }); return o; };
 // o pedido no ano também conta (mudar para outro ano)
 const doAnoOuPedido_ = (e, ano) => doAno_(e, ano) || (e.pedido && !e.pedido.cancelar && doAno_(e.pedido, ano));
 function limparEvento_(e, pastorais) {
@@ -278,11 +292,77 @@ function limparEvento_(e, pastorais) {
   if (fim && (new Date(fim + 'T12:00:00') - new Date(ini + 'T12:00:00')) / 864e5 > 62) throw falha_('Evento longo demais (mais de dois meses).');
   const hora = String(e.hora || '');
   if (hora && !/^\d{2}:\d{2}$/.test(hora)) throw falha_('A hora não está certa.');
+  // (0.6.0) até que horas (só com a hora do começo, e depois dela)
+  const horaFim = hora ? String(e.horaFim || '') : '';
+  if (horaFim && !/^\d{2}:\d{2}$/.test(horaFim)) throw falha_('A hora do fim não está certa.');
+  if (horaFim && !fim && horaFim <= hora) throw falha_('A hora do fim vem antes da hora do começo.');
   const pastoral = String(e.pastoral || '');
   if (!pastorais.some(p => p.id === pastoral)) throw falha_('Escolha a pastoral do evento.');
-  return { titulo, ini, fim, hora, local: texto_(e.local, 120), pastoral, desc: String(e.desc == null ? '' : e.desc).trim().slice(0, 1000),
+  // (0.6.0) igreja, espaço e recursos da lista da Secretaria; sem igreja, o local é o texto livre (fora das igrejas)
+  let local = texto_(e.local, 120), igreja = '', espaco = '', recursos = [];
+  const ig = e.igreja ? igrejasConhecidas_().find(x => x.id === String(e.igreja)) : null;
+  if (e.igreja && !ig) throw falha_('Esta igreja não está mais na lista da paróquia. Atualize a página e escolha de novo.');
+  if (ig) {
+    igreja = ig.id;
+    const es = e.espaco ? (ig.espacos || []).find(x => x.id === String(e.espaco)) : null;
+    if (e.espaco && !es) throw falha_('Este espaço não está mais na lista da igreja. Atualize a página e escolha de novo.');
+    espaco = es ? es.id : '';
+    const ids = (ig.recursos || []).map(r => r.id);
+    recursos = (Array.isArray(e.recursos) ? e.recursos : []).map(String).filter((r, i, a) => ids.indexOf(r) >= 0 && a.indexOf(r) === i);
+    local = ig.nome + (es ? ' · ' + es.nome : '');
+  }
+  const nivel = pastoral !== PAROQUIA_.id && e.nivel === 'grupo' ? 'grupo' : 'paroquia';
+  return { titulo, ini, fim, hora, horaFim, local, igreja, espaco, recursos, nivel, pastoral, desc: String(e.desc == null ? '' : e.desc).trim().slice(0, 1000),
     jubilar: !!e.jubilar };          // (0.5.0) 🚶 peregrinação do Ano Jubilar
 }
+// ---------------------------------------------------------------- 👥 membros dos grupos (0.6.0)
+// O papel é por grupo: coordenador = u.pastorais (a secretaria aprova); membro = u.membros[pid] { situacao: 'pendente'|'ativo', em,
+// por, porNome } (um coordenador do grupo aprova, sem a secretaria). Quem chega por convite e ainda não tem acesso fica
+// situacao 'pendente' com pedido.convite = pid, e entra quando um coordenador aprova.
+// Convites (props 'convites'): { pid: código }; o link é <endereço do portal>?convite=<código>. Um código novo derruba o antigo.
+const coordenaGrupos_ = u => (u.pastorais || []).filter(p => p !== PAROQUIA_.id);
+// coordenador: muda tudo, coordena um grupo do calendário ou cuida de uma função da escala (como até a 0.5.0: vê as propostas)
+const ehCoordenador_ = u => !!u.admin || coordenaGrupos_(u).length > 0 || (u.funcoes || []).length > 0;
+const membroAtivo_ = (u, pid) => !!(u.membros && u.membros[pid] && u.membros[pid].situacao === 'ativo');
+// os grupos da pessoa (coordena ou é membro): veem os eventos internos deles
+const meusGrupos_ = u => coordenaGrupos_(u).concat(Object.keys(u.membros || {}).filter(pid => membroAtivo_(u, pid)));
+const podeMembros_ = (u, pid) => pid !== PAROQUIA_.id && (!!u.admin || coordenaGrupos_(u).indexOf(pid) >= 0);
+function convites_() { try { return JSON.parse(props_().getProperty('convites') || '{}'); } catch (x) { return {}; } }
+function codigoConvite_(pid, novo) {
+  const c = convites_();
+  if (!c[pid] || novo) { c[pid] = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 20); props_().setProperty('convites', JSON.stringify(c)); }
+  return c[pid];
+}
+function grupoDoConvite_(codigo) {
+  const c = convites_(), cod = String(codigo || '');
+  const pid = cod && Object.keys(c).find(k => c[k] === cod);
+  const g = pid && pastoraisConhecidas_().find(p => p.id === pid);
+  if (!g) throw falha_('Este convite não vale mais. Peça um link novo ao coordenador do grupo.');
+  return g;
+}
+const urlPortal_ = () => { try { return ScriptApp.getService().getUrl() || ''; } catch (x) { return ''; } };
+// o que cada um vê de um evento: o interno de outro grupo aparece só como ocupado (para ninguém marcar em cima)
+function visaoEvento_(u, e) {
+  const meu = podeEvento_(u, e);
+  if (e.nivel !== 'grupo' || u.admin || meusGrupos_(u).indexOf(e.pastoral) >= 0) return Object.assign({}, e, { meu });
+  return { id: e.id, titulo: 'Ocupado (evento interno de outro grupo)', ini: e.ini, fim: e.fim || '', hora: e.hora || '', horaFim: e.horaFim || '',
+    local: e.local || '', igreja: e.igreja || '', espaco: e.espaco || '', recursos: e.recursos || [], pastoral: e.pastoral, nivel: 'grupo',
+    situacao: e.situacao === 'provisorio' ? 'provisorio' : undefined, desc: '', origem: '', mascarado: true, meu: false };
+}
+// quem só é membro: os aprovados da paróquia e os internos aprovados dos grupos dele (sem pedidos nem reuniões)
+function eventosDoMembro_(u, ano) {
+  const g = meusGrupos_(u);
+  return eventos_().filter(e => aprovado_(e) && doAno_(e, ano) && e.origem !== 'reu' && (e.nivel !== 'grupo' || g.indexOf(e.pastoral) >= 0))
+    .map(e => { const x = Object.assign({}, e, { meu: false }); delete x.pedido; delete x.recusa; delete x.ajuste; delete x.autorNome; delete x.porNome; return x; });
+}
+
+// (0.6.0) matriz e capelas, com os espaços e os recursos de cada uma (a Secretaria manda, da Agenda)
+function igrejasConhecidas_() {
+  try { return JSON.parse(props_().getProperty('igrejas') || '[]'); } catch (x) { return []; }
+}
+// para quem não entra: a igreja, o espaço e o horário (sem recursos)
+const publicoEv_ = e => ({ id: e.id, titulo: e.titulo, ini: e.ini, fim: e.fim || '', hora: e.hora || '', horaFim: e.horaFim || '',
+  local: e.local || '', igreja: e.igreja || '', espaco: e.espaco || '', pastoral: e.pastoral, desc: e.desc || '', origem: e.origem || '', jubilar: !!e.jubilar, meu: false });
 // (0.4.0) espaços da paróquia (salão, salas, capelas…), mandados pela Secretaria
 function locaisConhecidos_() {
   try { return JSON.parse(props_().getProperty('locais') || '[]'); } catch (x) { return []; }
@@ -361,7 +441,8 @@ function pendentesEntregas_(u) {
 const PORTAL_ = {
   info() {
     return { versao: VERSAO_PORTAL, paroquia: props_().getProperty('paroquia') || '', brasao: brasao_(), logo2: imagem_('logo2'), funcoes: funcoesConhecidas_().map(f => ({ id: f.id, nome: f.nome })),
-      pastorais: pastoraisConhecidas_().map(p => ({ id: p.id, nome: p.nome })), agendaAberta: agendaAberta_(), locais: locaisConhecidos_(), jubileu: jubileu_() };
+      pastorais: pastoraisConhecidas_().map(p => ({ id: p.id, nome: p.nome })), agendaAberta: agendaAberta_(), locais: locaisConhecidos_(),
+      igrejas: igrejasConhecidas_(), jubileu: jubileu_() };
   },
 
   cadastrar(d) {
@@ -370,16 +451,65 @@ const PORTAL_ = {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw falha_('Esse e-mail não parece certo.');
     senhaBoa_(d.senha);
     if (!d.aceite) throw falha_('Marque que leu o aviso sobre os seus dados.');
+    // (0.6.0) 👥 pelo link de convite de um grupo: quem aprova é o coordenador do grupo, não a secretaria
+    const g = d.convite ? grupoDoConvite_(d.convite) : null;
     return comTrava_(() => {
       const us = usuarios_();
-      if (us.some(u => u.email === email && u.situacao !== 'recusado')) throw falha_('Este e-mail já tem cadastro. Se esqueceu a senha, fale com a secretaria.');
-      if (us.filter(u => u.situacao === 'pendente').length >= MAX_PENDENTES) throw falha_('Há muitos pedidos esperando a secretaria. Tente de novo em alguns dias.');
+      if (us.some(u => u.email === email && u.situacao !== 'recusado'))
+        throw falha_(g ? 'Este e-mail já tem cadastro: entre com ele e o convite aparece para você aceitar.' : 'Este e-mail já tem cadastro. Se esqueceu a senha, fale com a secretaria.');
+      if (us.filter(u => u.situacao === 'pendente').length >= MAX_PENDENTES) throw falha_('Há muitos pedidos esperando. Tente de novo em alguns dias.');
       const sal = Utilities.getUuid();
-      us.push({ id: novoId_(), nome, email, sal, hash: hashSenha_(d.senha, sal), situacao: 'pendente', funcoes: [],
-        pedido: { funcao: texto_(d.funcao, 80), recado: texto_(d.recado, 300),
-          quer: (Array.isArray(d.quer) ? d.quer : ['escala', 'calendario']).filter(q => q === 'escala' || q === 'calendario') }, criado: agora_() });
+      const novo = { id: novoId_(), nome, email, sal, hash: hashSenha_(d.senha, sal), situacao: 'pendente', funcoes: [], criado: agora_() };
+      if (g) { novo.pedido = { convite: g.id, quer: [], recado: texto_(d.recado, 300) }; novo.membros = {}; novo.membros[g.id] = { situacao: 'pendente', em: agora_() }; }
+      else novo.pedido = { funcao: texto_(d.funcao, 80), recado: texto_(d.recado, 300),
+        quer: (Array.isArray(d.quer) ? d.quer : ['escala', 'calendario']).filter(q => q === 'escala' || q === 'calendario') };
+      us.push(novo);
       gravar_('usuarios.json', us.filter(u => !(u.email === email && u.situacao === 'recusado')));
-      return { msg: 'Pedido enviado. A secretaria da paróquia vai conferir e liberar o seu acesso.' };
+      return { msg: g ? `Pedido enviado. A coordenação do grupo ${g.nome} vai conferir e liberar a sua entrada.` : 'Pedido enviado. A secretaria da paróquia vai conferir e liberar o seu acesso.' };
+    });
+  },
+
+  // (0.6.0) 👥 o nome do grupo de um link de convite (antes de entrar ou se cadastrar)
+  conviteInfo(d) { const g = grupoDoConvite_(d.convite); return { grupo: { id: g.id, nome: g.nome }, paroquia: props_().getProperty('paroquia') || '' }; },
+  // quem já tem acesso e abriu um convite: pede para ser membro daquele grupo
+  pedirGrupo(d) {
+    const u = sessao_(d), g = grupoDoConvite_(d.convite);
+    if (coordenaGrupos_(u).indexOf(g.id) >= 0) return { msg: `Você já coordena ${g.nome}.` };
+    if (membroAtivo_(u, g.id)) return { msg: `Você já é membro de ${g.nome}.` };
+    return mudarUsuario_(u.id, x => { x.membros = x.membros || {}; x.membros[g.id] = { situacao: 'pendente', em: agora_() };
+      return { msg: `Pedido enviado à coordenação de ${g.nome}.` }; });
+  },
+  // 👥 aba Membros do coordenador: os grupos dele, com o convite, quem pediu e quem já é membro (nome e e-mail, só para ele)
+  membros(d) {
+    const u = sessao_(d), us = usuarios_();
+    const grupos = listaPastorais_().filter(p => podeMembros_(u, p.id)).map(p => {
+      const de = sit => us.filter(x => x.membros && x.membros[p.id] && x.membros[p.id].situacao === sit && x.situacao !== 'recusado' && x.situacao !== 'desativado')
+        .map(x => ({ id: x.id, nome: x.nome, email: x.email, em: x.membros[p.id].em || '', porNome: x.membros[p.id].porNome || '', recado: x.pedido && x.pedido.convite === p.id ? x.pedido.recado || '' : '' }))
+        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+      return { id: p.id, nome: p.nome, convite: codigoConvite_(p.id), pendentes: de('pendente'), membros: de('ativo'),
+        coordenadores: us.filter(x => x.situacao === 'ativo' && (x.pastorais || []).indexOf(p.id) >= 0).map(x => x.nome).sort() };
+    });
+    return { grupos, urlPortal: urlPortal_() };
+  },
+  // aprovar, recusar ou tirar um membro; 'novo' = trocar o link de convite (o antigo para de valer)
+  membroDecidir(d) {
+    const u = sessao_(d), pid = String(d.grupo || '');
+    if (!podeMembros_(u, pid)) throw falha_('Só a coordenação deste grupo cuida dos membros dele.');
+    if (d.acao === 'novoConvite') { codigoConvite_(pid, true); return { msg: 'Link novo criado. O antigo não vale mais.' }; }
+    if (['aprovar', 'recusar', 'tirar'].indexOf(d.acao) < 0) throw falha_('Ação desconhecida.');
+    return mudarUsuario_(String(d.id || ''), x => {
+      const m = x.membros && x.membros[pid];
+      if (!m) throw falha_('Esta pessoa não pediu para entrar neste grupo (atualize a página).');
+      if (d.acao === 'aprovar') {
+        x.membros[pid] = { situacao: 'ativo', em: agora_(), por: u.id, porNome: u.nome };
+        // chegou pelo convite e ainda não tinha acesso: entra agora
+        if (x.situacao === 'pendente' && x.pedido && x.pedido.convite) { x.situacao = 'ativo'; x.aprovado = x.aprovado || agora_(); }
+        return { msg: `${x.nome} agora é membro do grupo.` };
+      }
+      delete x.membros[pid];
+      // recusou quem só tinha pedido por este convite: o cadastro sai (pode pedir de novo)
+      if (x.situacao === 'pendente' && x.pedido && x.pedido.convite === pid && !Object.keys(x.membros).length) x.situacao = 'recusado';
+      return { msg: d.acao === 'recusar' ? 'Pedido recusado.' : `${x.nome} saiu do grupo.` };
     });
   },
 
@@ -393,7 +523,7 @@ const PORTAL_ = {
       throw falha_('E-mail ou senha não conferem.');
     }
     cache.remove(kf);
-    if (u.situacao === 'pendente') throw falha_('Seu cadastro ainda espera a aprovação da secretaria.');
+    if (u.situacao === 'pendente') throw falha_(u.pedido && u.pedido.convite ? 'Seu pedido ainda espera a aprovação da coordenação do grupo.' : 'Seu cadastro ainda espera a aprovação da secretaria.');
     if (u.situacao !== 'ativo') throw falha_('Este acesso não está liberado. Fale com a secretaria.');
     const token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
     cache.put('s:' + token, u.id + ':' + (u.ger || 0), SESSAO_SEG);
@@ -410,7 +540,14 @@ const PORTAL_ = {
       paroquia: props_().getProperty('paroquia') || '',
       eu: { nome: u.nome, email: u.email, trocarSenha: !!u.trocarSenha, admin: !!u.admin,
         funcoes: (u.funcoes || []).map(id => ({ id, nome: (fs.find(f => f.id === id) || {}).nome || id })),
-        pastorais: listaPastorais_().filter(p => podePastoral_(u, p.id)), relatorio: relPastorais_(u) },
+        pastorais: listaPastorais_().filter(p => podePastoral_(u, p.id)), relatorio: relPastorais_(u),
+        // (0.6.0) 👥 grupos: os que coordena (gerencia os membros) e os de que é membro (ou pediu para ser)
+        coordena: listaPastorais_().filter(p => podeMembros_(u, p.id)).map(p => ({ id: p.id, nome: p.nome })),
+        membroDe: pastoraisConhecidas_().filter(p => u.membros && u.membros[p.id]).map(p => ({ id: p.id, nome: p.nome, situacao: u.membros[p.id].situacao })) },
+      urlPortal: urlPortal_(),
+      // (0.6.0) quantos pediram para entrar nos grupos que a pessoa coordena (o número na aba 👥 Membros)
+      membrosPendentes: (() => { const gs = listaPastorais_().filter(p => podeMembros_(u, p.id)).map(p => p.id);
+        return gs.length ? usuarios_().filter(x => x.situacao !== 'recusado' && x.situacao !== 'desativado' && gs.some(g => x.membros && x.membros[g] && x.membros[g].situacao === 'pendente')).length : 0; })(),
       meses,
       entregas: pendentesEntregas_(u),          // (0.4.0) quantas entregas ainda faltam (o número na aba)
       reunioes: { pendentes: encsPendentes_(u) },   // (0.5.0) encaminhamentos das pastorais da pessoa ainda sem ✔
@@ -420,6 +557,7 @@ const PORTAL_ = {
   // (0.5.0) 🤝 reuniões: as próximas (com a pauta) e as atas publicadas, com os encaminhamentos das pastorais da pessoa
   reunioes(d) {
     const u = sessao_(d), minhas = relPastorais_(u).map(p => p.id), hoje = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy-MM-dd');
+    if (!ehCoordenador_(u)) return { reunioes: [], pastorais: listaPastorais_(), minhas: [] };     // (0.6.0) 👥 membro: as reuniões são da coordenação
     const lista = reunioes_().reunioes.filter(r => r.publicada || (r.data && r.data >= hoje))
       .sort((a, b) => String(b.data || '').localeCompare(String(a.data || ''))).slice(0, 30)
       .map(r => ({ id: r.id, titulo: r.titulo, data: r.data, hora: r.hora || '', local: r.local || '', pauta: r.pauta || '', publicada: !!r.publicada,
@@ -489,15 +627,17 @@ const PORTAL_ = {
       if (!agendaAberta_()) throw falha_('A agenda só abre para quem entra no portal.');
       // (0.3.0) só os aprovados, como foram aprovados (sem os pedidos de mudança)
       // (0.5.0) as reuniões (🤝) só para quem entra
-      return { ano, pastorais: listaPastorais_(), admin: false, publico: true, locais: locaisConhecidos_(), jubileu: jubileu_(),
-        eventos: eventos_().filter(e => aprovado_(e) && doAno_(e, ano) && e.origem !== 'reu').map(e => ({ id: e.id, titulo: e.titulo, ini: e.ini, fim: e.fim || '', hora: e.hora || '',
-          local: e.local || '', pastoral: e.pastoral, desc: e.desc || '', origem: e.origem || '', jubilar: !!e.jubilar, meu: false })) };
+      // (0.6.0) os 👥 internos de um grupo também não
+      return { ano, pastorais: listaPastorais_(), admin: false, publico: true, locais: locaisConhecidos_(), igrejas: igrejasConhecidas_(), jubileu: jubileu_(),
+        eventos: eventos_().filter(e => aprovado_(e) && doAno_(e, ano) && e.origem !== 'reu' && e.nivel !== 'grupo').map(publicoEv_) };
     }
     const u = sessao_(d);
-    // quem entra (coordenadores) vê também os ⏳ provisórios e os pedidos; os recusados, só a própria pastoral
-    return { ano, pastorais: listaPastorais_(), admin: !!u.admin, locais: locaisConhecidos_(), jubileu: jubileu_(),
-      eventos: eventos_().filter(e => doAnoOuPedido_(e, ano) && (e.situacao !== 'recusado' || podeEvento_(u, e)))
-        .map(e => Object.assign({}, e, { meu: podeEvento_(u, e) })) };
+    const base = { ano, pastorais: listaPastorais_(), admin: !!u.admin, locais: locaisConhecidos_(), igrejas: igrejasConhecidas_(), jubileu: jubileu_(), grupos: meusGrupos_(u) };
+    // (0.6.0) 👥 quem só é membro: o que já foi aprovado (paróquia + os internos dos grupos dele)
+    if (!ehCoordenador_(u)) return Object.assign(base, { membro: true, eventos: eventosDoMembro_(u, ano) });
+    // coordenadores veem também os ⏳ provisórios e os pedidos; os recusados, só a própria pastoral; o interno de outro grupo, como ocupado
+    return Object.assign(base, { ocupacoes: (ler_('ocupacoes.json', null) || {}).itens || [],      // (0.6.0) 🗓 Missas e "Ocupado"
+      eventos: eventos_().filter(e => doAnoOuPedido_(e, ano) && (e.situacao !== 'recusado' || podeEvento_(u, e))).map(e => visaoEvento_(u, e)) });
   },
 
   // (0.2.0) 📝 relatório das atividades do mês, por pastoral (para a secretaria juntar os relatórios)
@@ -689,6 +829,15 @@ const SEC_ = {
     // (0.4.0) espaços da paróquia (para o campo Local e o aviso de choque de sala)
     if (Array.isArray(d.locais))
       props_().setProperty('locais', JSON.stringify(Array.from(new Set(d.locais.map(l => texto_(l, 80)).filter(Boolean))).slice(0, 60)));
+    // (0.6.0) igrejas com os espaços e os recursos (da Agenda da Secretaria)
+    if (Array.isArray(d.igrejas)) {
+      const lista_ = (v, n) => (Array.isArray(v) ? v : []).map(x => ({ id: texto_(x && x.id, 40), nome: texto_(x && x.nome, 60) })).filter(x => x.id && x.nome).slice(0, n);
+      const igs = d.igrejas.map(g => ({ id: texto_(g && g.id, 40), nome: texto_(g && g.nome, 80), espacos: lista_(g && g.espacos, 40), recursos: lista_(g && g.recursos, 30) }))
+        .filter(g => g.id && g.nome).slice(0, 30);
+      const txt = JSON.stringify(igs);
+      if (txt.length > 8500) throw falha_('A lista de igrejas, espaços e recursos ficou grande demais para o portal. Encurte os nomes ou tire alguns.');
+      props_().setProperty('igrejas', txt);
+    }
     // (0.5.0) Ano Jubilar
     if (d.jubileu && typeof d.jubileu === 'object')
       props_().setProperty('jubileu', JSON.stringify({ ligado: !!d.jubileu.ligado, nome: texto_(d.jubileu.nome, 80) || 'Ano Jubilar',
@@ -720,6 +869,21 @@ const SEC_ = {
 
   // (0.2.0) agenda pastoral: a Secretaria lê tudo e traz uma programação pronta (ex.: o calendário do ano da paróquia)
   agendaLer() { return { eventos: eventos_(), pastorais: listaPastorais_() }; },
+  // (0.6.0) 🗓 o que mais ocupa as igrejas nos próximos dias (Missas da Agenda e marcações), para a grade de espaços
+  ocupacoesSalvar(d) {
+    const igs = igrejasConhecidas_(), hora = h => /^\d{2}:\d{2}$/.test(String(h || '')) ? String(h) : '';
+    const itens = (Array.isArray(d.itens) ? d.itens : []).slice(0, 3000).map(o => {
+      const g = igs.find(x => x.id === String(o && o.igreja || ''));
+      if (!g || !dataOk_(o.ini) || !hora(o.hora)) return null;
+      const esp = String(o.espaco || ''), missa = o.tipo === 'missa';
+      if (esp && !(g.espacos || []).some(s => s.id === esp)) return null;
+      // LGPD: marcação (batizado, casamento…) vai só como "Ocupado", sem nomes nem o tipo
+      return { igreja: g.id, espaco: esp, ini: o.ini, hora: hora(o.hora), horaFim: hora(o.horaFim), tipo: missa ? 'missa' : 'ocupado',
+        titulo: missa ? texto_(o.titulo, 80) || 'Missa' : 'Ocupado' };
+    }).filter(Boolean);
+    gravar_('ocupacoes.json', { em: agora_(), itens });
+    return { n: itens.length };
+  },
   // (0.3.1) proposta: true = os eventos entram ⏳ provisórios, para a secretaria aprovar um a um
   // (ex.: o planejamento do ano que uma pastoral mandou em planilha); autorNome = de quem é a proposta
   agendaImportar(d) {
@@ -774,19 +938,18 @@ const SEC_ = {
       // ✏ aprovar com ajuste (ex.: a secretaria acerta a data na hora, sem recusar)
       const aj = d.aprovar && d.ajuste && !(e.pedido && e.pedido.cancelar)
         ? limparEvento_(Object.assign({}, e, qual === 'pedido' ? e.pedido : {}, d.ajuste, { titulo: d.ajuste.titulo || e.titulo, pastoral: e.pastoral }), listaPastorais_()) : null;
-      if (aj) e.ajuste = { em: agora, de: qual === 'pedido' ? { ini: e.pedido.ini, fim: e.pedido.fim || '', hora: e.pedido.hora || '', local: e.pedido.local || '' }
-        : { ini: e.ini, fim: e.fim || '', hora: e.hora || '', local: e.local || '' } };
+      if (aj) e.ajuste = { em: agora, de: soQuando_(qual === 'pedido' ? e.pedido : e) };
       else delete e.ajuste;
       let msg;
       if (qual === 'novo') {
-        if (d.aprovar) { if (aj) Object.assign(e, aj); delete e.situacao; delete e.recusa; e.aprovado = agora; msg = aj ? 'Aprovado com o ajuste: agora todos veem.' : 'Aprovado: agora todos veem.'; }
+        if (d.aprovar) { if (aj) Object.assign(e, aj, { nivel: e.nivel || aj.nivel }); delete e.situacao; delete e.recusa; e.aprovado = agora; msg = aj ? 'Aprovado com o ajuste: agora todos veem.' : 'Aprovado: agora todos veem.'; }
         else { e.situacao = 'recusado'; e.recusa = { motivo, em: agora }; msg = 'Não aprovado: só a pastoral vê, com o motivo.'; }
       } else if (e.pedido.cancelar) {
         if (d.aprovar) { ag.eventos = evs.filter(x => x !== e); msg = 'Evento tirado do calendário.'; }
         else { delete e.pedido; e.recusa = { motivo, em: agora, cancelar: true }; msg = 'O evento continua no calendário.'; }
       } else {
-        if (d.aprovar) { const v = aj || e.pedido; QUANDO_.forEach(k => { e[k] = v[k] || ''; }); if (aj) e.titulo = aj.titulo; delete e.recusa; e.aprovado = agora; msg = aj ? 'Mudança aprovada com o ajuste.' : 'Mudança aprovada.'; }
-        else { e.recusa = { motivo, em: agora, ini: e.pedido.ini, fim: e.pedido.fim || '', hora: e.pedido.hora || '', local: e.pedido.local || '' }; msg = 'Mudança não aprovada: continua como estava.'; }
+        if (d.aprovar) { const v = aj || e.pedido; QUANDO_.forEach(k => { e[k] = v[k] || vazioQuando_(k); }); if (aj) e.titulo = aj.titulo; delete e.recusa; e.aprovado = agora; msg = aj ? 'Mudança aprovada com o ajuste.' : 'Mudança aprovada.'; }
+        else { e.recusa = Object.assign({ motivo, em: agora }, soQuando_(e.pedido)); msg = 'Mudança não aprovada: continua como estava.'; }
         delete e.pedido;
       }
       gravar_('agenda.json', ag);

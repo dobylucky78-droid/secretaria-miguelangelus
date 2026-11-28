@@ -204,6 +204,11 @@ html[data-tema-app="claro"] .dica-atalho kbd { background: #f1f4f8; border-color
 .slide.com-tam:not(:hover) .tam-slide button { display: none; }
 .slide .tam-slide button { padding: 1px 6px; font-size: 11px; border-radius: 5px; line-height: 1.4; }
 .slide .tam-slide [data-ed] { margin-left: 6px; }
+/* (1.9.23) M = Mudo automático no slide */
+.slide .tam-slide [data-mudo] { margin-right: 6px; font-weight: 700; }
+.slide .tam-slide [data-mudo].ligado { background: #8a2b2b; color: #fff; border-color: #b33; }
+.slide.com-mudo { box-shadow: inset 0 0 0 2px rgba(200, 60, 60, .55); padding-top: 22px; }
+.slide .mudo-auto { position: absolute; top: 3px; right: 26px; font-size: 10.5px; font-weight: 700; color: #fff; background: #8a2b2b; border-radius: 4px; padding: 0 5px; z-index: 1; }
 .slide .tam-n { font-size: 10.5px; color: var(--destaque, #d4a93a); font-weight: 700; padding: 0 3px; }
 /* slide com o nome da parte do roteiro */
 .slide.secao .corpo { text-align: center; display: flex; flex-direction: column; justify-content: center; flex: 1; }
@@ -1425,6 +1430,11 @@ html[data-tema-app="claro"] .t-campanhas { background: #fde3ef; color: #9a1d56; 
 #cpPrevia img.cp-previa { width: 480px; height: 270px; }
 .bv-linha { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 12px; width: 100%; }
 .bv-linha select { max-width: 340px; }
+/* (Secretaria 1.9.0) espaços e recursos da igreja, para o portal das pastorais */
+.par-esp-linha { display: flex; flex-wrap: wrap; gap: 6px 12px; width: 100%; }
+.par-esp-linha[hidden] { display: none; }
+.par-esp-linha .campo { flex: 1 1 220px; }
+.par-esp-linha textarea { width: 100%; resize: vertical; }
 /* (1.9.15) Assistente: 💡 Dica (cola do coroinha) e ❓ Pergunte (busca no Manual) */
 .assist-escolha { display: flex; align-items: center; gap: 10px; }
 .assist-escolha img { width: 48px; height: 48px; border-radius: 12px; flex: none; }
@@ -1563,6 +1573,44 @@ html[data-tema-app="claro"] .slide .corpo.tl .quem, html[data-tema-app="claro"] 
 .cp-apr-conf { background: rgba(212,169,58,.12); border-radius: 6px; padding: 8px 10px; font-size: 1rem; }
 /* (1.8.0) 🔴 choque de sala e 📨 entregas */
 .cp-apr-sala { background: rgba(224,71,58,.18); border-left: 4px solid #e0473a; border-radius: 6px; padding: 8px 10px; font-size: 1.05rem; }
+.cp-apr-sala + .cp-apr-sala { margin-top: 4px; }
+/* (1.9.0) igreja → espaço → recursos no 📆 e no ajuste */
+.cp-rec { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; margin: 2px 0 6px; }
+.cp-rec:empty { display: none; }
+/* (1.9.0) 🗓 agenda por espaços */
+.cpg { display: grid; gap: 0 4px; overflow-x: auto; max-height: 62vh; overflow-y: auto; border: 1px solid var(--borda); border-radius: 6px; padding: 0 4px 4px; }
+.cpg-cab { position: sticky; top: 0; z-index: 3; background: var(--painel); font-weight: 600; font-size: 12px; padding: 6px 4px; border-bottom: 1px solid var(--borda); text-align: center; }
+.cpg-h-int { position: static; font-weight: 400; color: var(--sutil); font-size: 11px; }
+.cpg-int { display: flex; flex-direction: column; gap: 2px; padding: 3px 0; border-bottom: 1px solid var(--borda); }
+.cpg-horas { position: relative; }
+.cpg-h { position: absolute; right: 2px; font-size: 10px; color: var(--sutil); transform: translateY(-1px); }
+.cpg-col { position: relative; cursor: copy; border-left: 1px solid var(--borda);
+  background: repeating-linear-gradient(to bottom, var(--borda) 0 1px, transparent 1px 24px, rgba(127,127,127,.12) 24px 25px, transparent 25px 48px); }
+.cpg-it { --c: #8a8f99; border: 1px solid var(--c); border-left-width: 4px; border-radius: 4px; padding: 1px 4px; font-size: 11px; line-height: 1.25;
+  background: color-mix(in srgb, var(--c) 22%, var(--painel)); overflow: hidden; cursor: pointer; }
+.cpg-col .cpg-it { position: absolute; display: flex; flex-direction: column; }
+.cpg-it small { color: var(--sutil); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cpg-it b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.cpg-col .cpg-it b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.cpg-missa { --c: #9aa3ad; cursor: default; }
+.cpg-marc { --c: #6c7380; cursor: default; }
+#calEspIgreja { min-width: 14em; }
+#calEspData { width: auto; }
+.cpg-prov { border-style: dashed; background: transparent; }
+.cpg-choque { outline: 2px solid #e0473a; outline-offset: -1px; }
+.cpg-sem-rolar { overflow-x: auto; }
+.cpg-sem { border-collapse: collapse; width: 100%; min-width: 860px; table-layout: fixed; font-size: 12px; }
+.cpg-sem th, .cpg-sem td { border: 1px solid var(--borda); padding: 3px; vertical-align: top; }
+.cpg-sem thead th:first-child { width: 150px; }
+.cpg-sem tbody th { overflow: hidden; text-overflow: ellipsis; }
+.cpg-sem thead th { background: var(--painel); }
+.cpg-sem tbody th { text-align: left; white-space: nowrap; }
+.cpg-sem td .cpg-it { margin-bottom: 2px; display: flex; flex-direction: column; }
+.cpg-sem td .cpg-it small { color: inherit; opacity: .8; }
+.cpg-sem td .cpg-it b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
+.cpg-livre { color: var(--sutil); font-size: 11px; opacity: .7; }
+.cpg-leg { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0 0; }
+.cpg-leg .cpg-it { cursor: default; }
 .cp-sala { color: #e86a5f; }
 .cp-ent { border: 1px solid var(--borda, #3a3f48); border-radius: 10px; padding: 10px 14px; margin: 10px 0; }
 .cp-ent.fechado { opacity: .75; }
