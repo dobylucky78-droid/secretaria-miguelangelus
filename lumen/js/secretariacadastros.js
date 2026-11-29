@@ -19,6 +19,8 @@
 const MENU_SECRETARIA = `
   <div class="menu"><button class="menu-titulo">Ajustes</button>
     <div class="menu-itens">
+      <button data-menu="sec-acessos">🔒 Acessos: pessoas e convites…</button>
+      <hr>
       <button data-menu="sec-nuvem">☁ Nuvem da paróquia (Google Drive)…</button>
       <button data-menu="sec-portal">🌐 Portal das pastorais e conta Google…</button>
       <button data-menu="sec-agendaG">📆 Agenda da secretaria (conta própria)…</button>
@@ -54,7 +56,11 @@ function abrirEndereco(url) {
 }
 
 function acaoMenuSecretaria(acao) {
+  // (1.9.1) só o que a pessoa que entrou pode usar (acessos.js)
+  if (typeof podeMenuSec === 'function' && !podeMenuSec(acao)) return semAcesso();
   switch (acao) {
+    case 'acessos': return abrirAcessos();
+    case 'sair': return sairAcessos();
     case 'nuvem': return abrirAjustes('sync');
     case 'agendaG': return abrirAgendaG();
     case 'portal': return abrirPortalCfg();      // (1.7.1) portal.js

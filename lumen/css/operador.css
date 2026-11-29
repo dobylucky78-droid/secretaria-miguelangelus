@@ -1293,6 +1293,20 @@ html.app-secretaria .splash-gratis { color: #9a6a00; }
 .sec-int { font-size: 12px; white-space: nowrap; background: var(--painel2); border-radius: 10px; padding: 1px 7px; }
 dialog.dlg-sec-largo { width: min(1100px, 96vw); }
 .dlg-sec .sec-privado { margin: -4px 0 6px; }
+/* (Secretaria 1.9.1) 🔒 acessos: quem entrou, lista de pessoas, convite */
+.acc-menu { margin-left: auto; }
+.acc-lista { display: flex; flex-direction: column; gap: 6px; max-height: 55vh; overflow: auto; margin: 6px 0 10px; }
+.acc-item { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 8px 12px; border-radius: 8px; background: var(--painel2); }
+.acc-acoes { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.acc-tag { font-size: 11px; font-weight: 600; border-radius: 10px; padding: 1px 8px; margin-left: 6px; background: var(--painel); }
+.acc-tag.admin { background: var(--acento); color: #fff; }
+.acc-tag.ok { color: #3fa66b; }
+.acc-tag.conv { color: #c98a1a; }
+.acc-tag.vencido { color: #d0453b; }
+.acc-perms { border: 1px solid var(--borda, #888); border-radius: 8px; padding: 6px 12px; }
+.acc-perm { display: flex !important; gap: 8px; align-items: center; margin: 3px 0; font-weight: normal; }
+.acc-codigo { font: 700 32px/1.2 Consolas, monospace; letter-spacing: 4px; text-align: center; padding: 10px; border-radius: 8px; background: var(--painel2); user-select: all; }
+#acMsg { width: 100%; resize: vertical; }
 /* (Secretaria 1.5.0) situação da chave "Intenções no MiguelAngelus" */
 .in-telao-aviso { margin: 0 0 6px; padding: 6px 10px; border-radius: 8px; border-left: 4px solid var(--borda, #888); background: var(--painel2); }
 .in-telao-aviso.ligado { border-left-color: #3fa66b; }

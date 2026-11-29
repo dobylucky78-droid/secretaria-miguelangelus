@@ -609,7 +609,7 @@ function perguntarAgendaGNaPrimeiraVez() {
 // Quem não liga vê a Secretaria exatamente como antes (sem cartão e sem pergunta).
 function mostrarCartaoAgendaG() {
   const c = document.querySelector('#secretaria [data-sec="agendaG"]');
-  if (c) c.hidden = !AG.conectado;
+  if (c) c.hidden = !AG.conectado || (typeof podeCartao === 'function' && !podeCartao('agendaG'));   // (1.9.1) acessos.js
 }
 
 function iniciarAgendaG() {

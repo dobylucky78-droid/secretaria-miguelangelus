@@ -11,6 +11,12 @@
 // VERSAO_SECRETARIA fica no <head> do index.html (o splash usa antes deste arquivo carregar)
 
 const NOVIDADES_SECRETARIA = [
+  { versao: '1.9.2', data: '2026-11-29', itens: [
+    '🔒 Sem senha de fábrica: na primeira vez em cada computador, a Secretaria pede para criar a senha do admin (usuário: admin). Quem já tinha trocado a senha na 1.9.1 continua entrando com o mesmo usuário e a mesma senha.',
+    '✉ Convites para outras pessoas: em Ajustes › 🔒 Acessos, o admin convida pelo e-mail, marca o que a pessoa pode usar (Agenda, Avisos, Marcações, Intenções e ofertas, Escalas, Calendário pastoral, Eventos, Campanhas, Ajustes) e recebe um código de 8 letras, que vale 7 dias e uma vez só. A pessoa abre a Secretaria, clica em “Tenho um convite”, põe o e-mail, o código e a senha que quiser; depois entra com o e-mail e a senha. O que ela não pode usar some da tela.',
+    '☁ Os acessos valem em todos os computadores ligados à mesma nuvem da paróquia (só entre as Secretarias, nunca no MiguelAngelus; as senhas vão só embaralhadas). Num computador novo, o admin cria uma senha, liga a nuvem e daí em diante vale o admin da paróquia.',
+    '🔑 Esqueceu a senha? O admin gera um código novo em 🔒 Acessos e a pessoa usa “Tenho um convite” de novo. 🗑 Tirar acesso vale em todos os computadores. Para trocar de pessoa sem fechar, clique no seu nome (👤, no alto) › Sair.',
+  ] },
   { versao: '1.9.1', data: '2026-11-29', itens: [
     '🔒 Usuário e senha para abrir a Secretaria: antes de qualquer dado aparece a tela de entrada (usuário de fábrica: admin). Troque logo no link “Trocar o usuário ou a senha…” da própria tela. A senha não fica escrita em lugar nenhum, só embaralhada. Esqueceu? Apague o arquivo acesso.txt em %LOCALAPPDATA%\\SecretariaMiguelAngelus e volta o usuário e a senha de fábrica. Depois de 5 tentativas erradas, a tela pede 30 segundos de espera.',
   ] },
@@ -171,6 +177,7 @@ async function enviarSecretaria() {
 }
 
 function abrirSecretaria(qual) {
+  if (typeof podeCartao === 'function' && !podeCartao(qual)) return semAcesso();   // (1.9.1) acessos.js
   switch (qual) {
     case 'calendario': case 'celebracoes': case 'paroquia': return abrirAgenda(qual);
     case 'avisos': return abrirAvisosPar();
@@ -207,6 +214,7 @@ function iniciarSecretaria() {
   document.querySelectorAll('[data-versao]').forEach(e => e.textContent = 'Versão ' + VERSAO_SECRETARIA);
   $('#secretaria').hidden = false;
   iniciarCadastrosSecretaria();     // secretariacadastros.js: menu Ajustes/Ajuda, marcações e intenções
+  iniciarAcessos();                 // (1.9.1) acessos.js: quem entrou e o que pode usar
   const explica = $('[data-ajpainel="sync"] > p.sutil.pequeno');
   if (explica) explica.innerHTML = 'Use a <b>mesma</b> nuvem do MiguelAngelus (a conta do Google Drive da paróquia, ou a mesma pasta compartilhada). ' +
     'Ao abrir, a Secretaria pega o que há de mais novo; o que mudar aqui vai logo para a nuvem. A Agenda, os Avisos e os Eventos vão e vêm com o MiguelAngelus. ' +
@@ -217,6 +225,9 @@ function iniciarSecretaria() {
     if (b) return abrirSecretaria(b.dataset.sec);
     if (e.target.closest('[data-sec-sync]')) return enviarSecretaria();
     const mc = e.target.closest('[data-sec-marc]');
+    if (mc && !podeCartao('marcacoes')) return semAcesso();
+    if (e.target.closest('.sec-ev [data-sec-int]') && !podeCartao('intencoes')) return semAcesso();
+    if (e.target.closest('.sec-ev') && !e.target.closest('[data-sec-int]') && !podeCartao('avisos')) return semAcesso();
     if (mc) { Marc.visao = 'dia'; Marc.ref = deIso(mc.dataset.secMarc); return abrirMarcacoes(); }
     const ei = e.target.closest('.sec-ev [data-sec-int]');
     if (ei) { const p = ei.closest('.sec-ev'); return abrirIntencoes(p.dataset.iso, p.dataset.chave); }
@@ -250,5 +261,5 @@ function iniciarSecretaria() {
   renderSecretaria();
   Promise.resolve(AvPar.pronto).then(renderSecretaria, renderSecretaria);   // conta de novo quando os avisos acabarem de carregar
   // sem nada cadastrado e sem nuvem: começa pela nuvem (a Agenda da paróquia já está lá, feita no MiguelAngelus)
-  if (!ligadaSync() && !Agenda.dados.locais.length) setTimeout(() => abrirAjustes('sync'), 1400);
+  if (!ligadaSync() && !Agenda.dados.locais.length) setTimeout(() => { if (podeAcesso('ajustes')) abrirAjustes('sync'); }, 1400);
 }

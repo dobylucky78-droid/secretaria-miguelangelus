@@ -23,14 +23,14 @@ const Sync = { estado: { vistos: {}, enviados: {}, removidos: [] }, pedidos: {},
 // (Secretaria 1.6.0) secv- = 📋 escala de voluntários (pessoas, equipes, escala do mês): só entre as Secretarias, na pasta "secretaria/"
 // (Secretaria 1.6.0 / MiguelAngelus 1.9.20) secs- = escala de cada Missa (só função e nomes), na pasta "escalas/", SÓ quando a
 // paróquia liga a chave "Escalas no MiguelAngelus" (nasce desligada). O MiguelAngelus só lê (💡 Dica dos celulares).
-const ehItemSecretaria = id => /^sec[mieucnvs]-/.test(id || '');
+const ehItemSecretaria = id => /^sec[mieucnvsa]-/.test(id || '');
 const ehEscalaMA = id => /^secs-/.test(id || '');
 const ehEvento = id => /^sece-/.test(id || '');
 const ehCampanha = id => /^secc-/.test(id || '');
 const ehIntTelao = id => /^secn-/.test(id || '');
 const GRUPOS_SYNC = typeof SECRETARIA !== 'undefined' && SECRETARIA ? [
   { sub: 'config', store: 'config', filtro: r => ['agenda', 'avisos'].includes(r.id) },
-  { sub: 'secretaria', store: 'config', filtro: r => /^sec[miuv]-/.test(r.id || '') },   // marcações, intenções e escala: só a Secretaria
+  { sub: 'secretaria', store: 'config', filtro: r => /^sec[miuva]-/.test(r.id || '') },   // marcações, intenções, escala e (1.9.1) acessos seca-: só a Secretaria
   // eventos numa pasta própria: o MiguelAngelus também lê (aba 🎉 Eventos) e pode criar, como nos avisos
   { sub: 'eventos', store: 'config', filtro: r => ehEvento(r.id) },
   { sub: 'campanhas', store: 'config', filtro: r => ehCampanha(r.id) },
@@ -174,7 +174,11 @@ async function puxarSync() {
       Sync.estado.vistos[it.caminho] = rem.find(a => `removidos/${a.nome}` === it.caminho)?.mtime || 1;
     }
   }
-  if (SECRETARIA) { await salvarEstadoSync(true); return novos; }      // a Secretaria não usa mídias
+  if (SECRETARIA) {
+    // (1.9.1) a lista de quem pode entrar: junta com a do programa (app\Acesso.cs) e guarda o que precisa subir
+    if (typeof guardarAcessosNoDB === 'function') try { await guardarAcessosNoDB(); } catch (e) { console.warn('acessos:', e); }
+    await salvarEstadoSync(true); return novos;      // a Secretaria não usa mídias
+  }
   // catálogo de mídias na nuvem (só a ficha; o arquivo desce quando alguém pede)
   const fichas = (await arqApp('listar', { sub: 'midias' })).arquivos.filter(a => a.nome.endsWith('.json') && Sync.estado.vistos[`midias/${a.nome}`] !== a.mtime);
   if (fichas.length) {

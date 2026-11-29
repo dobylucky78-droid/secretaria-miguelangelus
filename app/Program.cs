@@ -462,6 +462,18 @@ namespace MiguelAngelus
             object r;
             try
             {
+#if SECRETARIA
+                // ----- (Secretaria 1.9.1) quem entra e o que pode (Acesso.cs) -----
+                if (acao == "acessoSair")   // trocar de pessoa: abre de novo na tela de entrada
+                {
+                    Responder(id, new { ok = true });
+                    podeFechar = true;
+                    try { Process.Start(new ProcessStartInfo(Application.ExecutablePath) { UseShellExecute = true }); } catch { }
+                    BeginInvoke(new Action(Close));
+                    return;
+                }
+                if (acao.StartsWith("acesso")) { Responder(id, Acesso.Mensagem(acao, m)); return; }
+#endif
                 // ----- conta do Google (login dentro do app) -----
                 switch (acao)
                 {
