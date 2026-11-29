@@ -11,6 +11,9 @@
 // VERSAO_SECRETARIA fica no <head> do index.html (o splash usa antes deste arquivo carregar)
 
 const NOVIDADES_SECRETARIA = [
+  { versao: '1.9.1', data: '2026-11-29', itens: [
+    '🔒 Usuário e senha para abrir a Secretaria: antes de qualquer dado aparece a tela de entrada (usuário de fábrica: admin). Troque logo no link “Trocar o usuário ou a senha…” da própria tela. A senha não fica escrita em lugar nenhum, só embaralhada. Esqueceu? Apague o arquivo acesso.txt em %LOCALAPPDATA%\\SecretariaMiguelAngelus e volta o usuário e a senha de fábrica. Depois de 5 tentativas erradas, a tela pede 30 segundos de espera.',
+  ] },
   { versao: '1.9.0', data: '2026-11-28', itens: [
     '🚪 Espaços e recursos de cada igreja (portal 0.6.0): em ⚙ Agenda › Paróquia › Matriz e capelas, cada igreja ganhou a lista dos seus espaços (salão, salas, pátio…) e dos seus recursos (cozinha, estacionamento, som externo…). O portal recebe a lista sozinho.',
     '📅 No evento (aqui e no portal) agora se escolhe a igreja, o espaço (ou a própria igreja), os recursos que vai usar e “até que horas”. Os lugares fora das igrejas continuam como texto, em ⛪ Pastorais e programação.',

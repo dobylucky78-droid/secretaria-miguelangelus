@@ -108,6 +108,9 @@ namespace MiguelAngelus
                     NomeApp, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
+#if SECRETARIA
+            if (!Acesso.Entrar()) return;   // (Secretaria 1.9.1) usuário e senha antes de abrir
+#endif
             Application.Run(new JanelaPrincipal());
         }
 
