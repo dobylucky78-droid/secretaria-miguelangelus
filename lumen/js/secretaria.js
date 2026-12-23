@@ -11,6 +11,9 @@
 // VERSAO_SECRETARIA fica no <head> do index.html (o splash usa antes deste arquivo carregar)
 
 const NOVIDADES_SECRETARIA = [
+  { versao: '1.9.4', data: '2026-12-23', itens: [
+    '⬆ Atualizar o portal com o acesso vencido: se o Google tiver derrubado a permissão da conta do portal, o botão ⬆ Atualizar o portal (⚙ Ajustes › 🌐 Portal) abre o navegador para você escolher a conta dona do portal e clicar em Permitir, e depois põe o código novo no mesmo portal (o link e os dados continuam os mesmos). Se escolher outra conta, a Secretaria avisa e não mexe em nada. Não use 🌐 Criar o portal para isso: ele faz um portal novo, com outro link.',
+  ] },
   { versao: '1.9.3', data: '2026-12-23', itens: [
     '⛪ Pastorais no site da paróquia (Clara Press): de hora em hora, junto com o 📆 Calendário pastoral, a Secretaria manda para a nuvem só o nome das pastorais e os eventos aprovados dos próximos 6 meses (sem descrição, reuniões ou nomes de pessoas). O Clara Press monta com isso as páginas das pastorais e o calendário do site.',
     '🌐 Portal 0.7.0: aba nova para o coordenador escrever a página pública da pastoral no site (quem somos, encontros, como participar, contato da pastoral). Vai sem o nome de quem escreveu e só aparece depois que a Pascom aprova no Clara Press. Para ligar, clique em ⬆ Atualizar o portal.',

@@ -692,6 +692,19 @@ async function atualizarCodigoPortal() {
   if (!confirm('Pôr o código novo no portal? O link, os cadastros e as escalas continuam os mesmos.')) return;
   Portal.situacao = '⏳ Atualizando o portal…'; renderPortalEsc();
   try {
+    // (Secretaria 1.9.4, 23/12) o acesso à conta do portal venceu (o Google devolve invalid_grant e a Secretaria esquece o
+    // acesso): antes não havia como entrar de novo sem "Criar o portal", que faz outro portal com outro link. Agora o
+    // ⬆ Atualizar pede a conta de novo e confere se é a mesma dona do portal.
+    const st = await arqApp('portalStatus');
+    if (!st.conectado) {
+      toast(`O navegador vai abrir: escolha a conta${c.conta ? ' ' + c.conta : ' dona do portal'} e clique em Permitir.`);
+      const r = await arqApp('portalConectar', {}, 600000);
+      await lerContaPortal();
+      if (c.conta && r?.email && r.email.toLowerCase() !== c.conta.toLowerCase()) {
+        await arqApp('portalDesconectar'); await lerContaPortal();
+        throw new Error(`entrou com ${r.email}, mas o portal é da conta ${c.conta}. Clique de novo em ⬆ Atualizar o portal e escolha ${c.conta}.`);
+      }
+    }
     const arq = await arquivosPortal(c.chave);
     await ptApi('PUT', `projects/${c.scriptId}/content`, { files: arq.files });
     const v = await ptApi('POST', `projects/${c.scriptId}/versions`, { description: 'Portal ' + arq.versao });
