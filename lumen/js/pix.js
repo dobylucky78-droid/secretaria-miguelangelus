@@ -157,6 +157,17 @@ function lerImagemPix(arquivo) {
   });
 }
 
+// (1.9.33) sem a imagem do banco: monta o QR pela chave (pixleitor.js); começa com o que o QR atual já diz
+async function gerarQrPixPelaChave() {
+  const atual = (await recebedorDoQr(Pix.qr))?.pix || {};
+  const g = await gerarQrPelaChave({ chave: atual.chave, nome: atual.nome, cidade: atual.cidade });
+  if (!g || !Pix.liberado) return;
+  if (!await confirmarRecebedor(g.url)) return toast('QR code não guardado.');
+  Pix.qr = g.url;
+  await salvarPix();
+  toast('💠 QR code do Pix gerado e guardado. Leia com o aplicativo do banco para conferir.');
+}
+
 function ligarPix() {
   $('#btnPix').addEventListener('click', alternarPix);
   const arq = $('#pixArq');
@@ -173,6 +184,7 @@ function ligarPix() {
     const b = e.target.closest('[data-pix],[data-pixtirar]');
     if (!b) return;
     if (!Pix.senha || !Pix.liberado) return toast('🔒 Crie ou digite a senha do Pix primeiro.');
+    if (b.dataset.pix === 'gerar') return gerarQrPixPelaChave();
     if (b.dataset.pix) { Pix.escolhendo = b.dataset.pix; arq.value = ''; arq.click(); }
     else if (confirm(b.dataset.pixtirar === 'qr' ? 'Tirar o QR code do Pix?' : 'Tirar a faixa do Pix?')) { Pix[b.dataset.pixtirar] = ''; salvarPix(); }
   });

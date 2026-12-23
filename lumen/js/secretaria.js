@@ -11,6 +11,14 @@
 // VERSAO_SECRETARIA fica no <head> do index.html (o splash usa antes deste arquivo carregar)
 
 const NOVIDADES_SECRETARIA = [
+  { versao: '1.9.3', data: '2026-12-23', itens: [
+    '⛪ Pastorais no site da paróquia (Clara Press): de hora em hora, junto com o 📆 Calendário pastoral, a Secretaria manda para a nuvem só o nome das pastorais e os eventos aprovados dos próximos 6 meses (sem descrição, reuniões ou nomes de pessoas). O Clara Press monta com isso as páginas das pastorais e o calendário do site.',
+    '🌐 Portal 0.7.0: aba nova para o coordenador escrever a página pública da pastoral no site (quem somos, encontros, como participar, contato da pastoral). Vai sem o nome de quem escreveu e só aparece depois que a Pascom aprova no Clara Press. Para ligar, clique em ⬆ Atualizar o portal.',
+    '💬 Escala para o WhatsApp: na 📅 Escala do mês, o botão "💬 Texto para o WhatsApp…" monta o texto pronto para colar no grupo dos voluntários (todas as funções ou uma só), só com nomes, dia e hora.',
+    '💠 QR do Pix gerado pela chave: em Ajustes → 💠 Pix e no formulário da campanha, "Gerar pela chave…" monta o QR (sem valor fixo) com a chave, o nome de quem recebe e a cidade. Continua pedindo a senha do Pix e mostrando para quem vai o dinheiro. Antes de usar, leia o QR com o aplicativo do banco.',
+    '🔑 Conectar a conta Google ficou mais paciente: o programa espera até 15 minutos pela volta do navegador (antes eram 5) e não cai mais em "127.0.0.1 se recusou a se conectar" quando o navegador abre outra conexão antes.',
+    '✏️ No portal, o lápis de editar não aparece mais como um traço no Windows.',
+  ] },
   { versao: '1.9.2', data: '2026-11-29', itens: [
     '🔒 Sem senha de fábrica: na primeira vez em cada computador, a Secretaria pede para criar a senha do admin (usuário: admin). Quem já tinha trocado a senha na 1.9.1 continua entrando com o mesmo usuário e a mesma senha.',
     '✉ Convites para outras pessoas: em Ajustes › 🔒 Acessos, o admin convida pelo e-mail, marca o que a pessoa pode usar (Agenda, Avisos, Marcações, Intenções e ofertas, Escalas, Calendário pastoral, Eventos, Campanhas, Ajustes) e recebe um código de 8 letras, que vale 7 dias e uma vez só. A pessoa abre a Secretaria, clica em “Tenho um convite”, põe o e-mail, o código e a senha que quiser; depois entra com o e-mail e a senha. O que ela não pode usar some da tela.',

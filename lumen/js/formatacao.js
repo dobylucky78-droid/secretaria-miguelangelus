@@ -12,15 +12,18 @@ const TAGS = { negrito: 'b', italico: 'i', sublinhado: 'u' };
 // Paleta fixa, que lê bem no telão. No HTML viram <font> (cor) e <big>/<small> (tamanho): o navegador conserta
 // sozinho quando essas marcas se cruzam com negrito/itálico (como já faz com <b> e <i>).
 const CORES_TEXTO = [['vermelho', '#c8102e'], ['dourado', '#f2c14e'], ['azul', '#5aa9ff'], ['verde', '#5cc46a'],
-  ['roxo', '#b57cf0'], ['branco', '#ffffff'], ['preto', '#111111']];
+  ['roxo', '#b57cf0'], ['branco', '#ffffff'], ['preto', '#111111'], ['todos', '#ffd166']];
+// (MAT-0055 do Luciano) <todos>…</todos>: "esta fala é de todos" no meio do texto. Não é uma cor fixa: no telão sai
+// como a resposta do povo depois do "T." (classe resp: negrito + a cor de "Todos" dos Ajustes, se ligada).
 const TAMANHOS_TEXTO = ['pq', '', 'g', 'gg'];
-const RX_MARCAS = /<\/?(?:b|i|u|gg|g|pq|vermelho|dourado|azul|verde|roxo|branco|preto)>/gi;
+const RX_MARCAS = /<\/?(?:b|i|u|gg|g|pq|vermelho|dourado|azul|verde|roxo|branco|preto|todos)>/gi;
 // (<v>23</v>: nº do versículo guardado do folheto — sem as marcas, sai junto)
 const tirarMarcas = t => String(t || '').replace(/<v>[^<]*<\/v>\s*/gi, '').replace(RX_MARCAS, '');
 // texto JÁ escapado (esc) → HTML com as marcas
 function marcasEmHtml(h) {
   return String(h)
     .replace(/&lt;(\/?)(b|i|u)&gt;/gi, '<$1$2>')
+    .replace(/&lt;todos&gt;/gi, '<font class="resp m-todos">').replace(/&lt;\/todos&gt;/gi, '</font>')
     .replace(/&lt;(vermelho|dourado|azul|verde|roxo|branco|preto)&gt;/gi, (_, c) => `<font class="m-${c.toLowerCase()}">`)
     .replace(/&lt;\/(vermelho|dourado|azul|verde|roxo|branco|preto)&gt;/gi, '</font>')
     .replace(/&lt;(gg|g)&gt;/gi, (_, t) => `<big class="m-${t.toLowerCase()}">`).replace(/&lt;\/(gg|g)&gt;/gi, '</big>')
@@ -50,7 +53,7 @@ function aplicarFormato(ta, tag, modo = 'alternar', avisar = true) {
   // letras (sem as marcas desta formatação) e se cada uma está formatada
   // as OUTRAS marcas (<b>, <vermelho>, <g>…) entram inteiras, como uma "letra" invisível que não se formata
   const letras = [], marcado = [], ehMarca = [];
-  const outra = /<\/?(?:b|i|u|gg|g|pq|vermelho|dourado|azul|verde|roxo|branco|preto)>/y;
+  const outra = /<\/?(?:b|i|u|gg|g|pq|vermelho|dourado|azul|verde|roxo|branco|preto|todos)>/y;
   let nivel = 0, a = -1, b = -1;
   for (let p = 0; p <= v.length;) {
     if (p === ini && a < 0) a = letras.length;
@@ -157,7 +160,9 @@ function ligarFormatacao() {
     '<button type="button" data-tam="-1" title="Diminuir a letra do trecho (Ctrl+Shift+<)">A<sup>−</sup></button>' +
     '<span class="bf-sep"></span>' +
     '<button type="button" data-paleta title="Cor do trecho selecionado" class="bf-cor">A</button>' +
-    '<span class="bf-paleta" hidden>' + CORES_TEXTO.map(([n, c]) => `<button type="button" data-cor="${n}" title="${n}" style="background:${c}"></button>`).join('') +
+    '<span class="bf-paleta" hidden>' + CORES_TEXTO.map(([n, c]) => n === 'todos'
+      ? `<button type="button" data-cor="todos" class="bf-todos" title="Todos: fala de todos (sai como a resposta do povo depois do T.: mesma cor e negrito)" style="background:${c}">Todos</button>`
+      : `<button type="button" data-cor="${n}" title="${n}" style="background:${c}"></button>`).join('') +
     '<button type="button" data-cor="" title="Sem cor" class="bf-semcor">✕</button></span>';
   document.body.appendChild(b);
   // mousedown com preventDefault: a caixa de texto não perde o foco nem a seleção
@@ -182,6 +187,16 @@ function ligarFormatacao() {
   document.addEventListener('focusout', e => {
     if (e.target === Formato.alvo) Formato.timer = setTimeout(() => { Formato.alvo = null; b.hidden = true; }, 150);
   });
+  // (1.9.24, MAT-0001 do Luciano) Shift+Enter: linha vazia DENTRO do mesmo slide (Enter duas vezes continua separando o
+  // slide). A linha leva só um caractere invisível (LINHA_VAZIA), que a divisão por linha em branco não enxerga.
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName !== 'TEXTAREA' || 'semFormato' in e.target.dataset || e.key !== 'Enter' || !e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault(); e.stopPropagation();
+    const ta = e.target, ini = ta.selectionStart;
+    const noComeco = ini === 0 || ta.value[ini - 1] === '\n';
+    ta.setRangeText((noComeco ? '' : '\n') + LINHA_VAZIA + '\n', ini, ta.selectionEnd, 'end');
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+  }, true);
   document.addEventListener('keydown', e => {
     if (e.target.tagName !== 'TEXTAREA' || 'semFormato' in e.target.dataset || !(e.ctrlKey || e.metaKey) || e.altKey) return;
     // Ctrl+Shift+> / Ctrl+Shift+< aumenta/diminui a letra (como no Word)

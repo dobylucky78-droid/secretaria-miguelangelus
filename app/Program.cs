@@ -268,6 +268,7 @@ namespace MiguelAngelus
     class JanelaPrincipal : JanelaWeb
     {
         EnvioNdi ndi;
+        bool assinouTelao;           // (1.9.27) NDI de letras transparente com o telão fechado
         EnvioNdiTelao ndiTelao;      // (1.8.5) o telão inteiro por NDI
         string erroNdi, erroNdiTelao;
         readonly Timer relogioNdi = new Timer { Interval = 2000 };
@@ -576,6 +577,46 @@ namespace MiguelAngelus
                             t.Start();
                         }
                         return;
+                    }
+                    // ----- (MAT-0056) ilustrações do dia feitas no Clara Studio, para a Abertura das Missas da semana -----
+                    case "ilustracaoEscolherPasta":
+                        using (var d = new FolderBrowserDialog { Description = "Pasta das ilustrações do Clara Studio (a pasta Imagens do Studio)", ShowNewFolderButton = false })
+                        {
+                            var atual = m.TryGetValue("atual", out var at) ? Convert.ToString(at) : "";
+                            if (!string.IsNullOrEmpty(atual) && Directory.Exists(atual)) d.SelectedPath = atual;
+                            Responder(id, new { ok = true, pasta = d.ShowDialog(this) == DialogResult.OK ? d.SelectedPath : null });
+                        }
+                        return;
+                    case "ilustracaoSugerir":
+                    {
+                        // a pasta de trabalho do Studio está nos ajustes dele; sem eles, o padrão (Vídeos\Clara Studio)
+                        string trab = null;
+                        try
+                        {
+                            var aj = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClaraStudio", "ajustes.json");
+                            var mt = File.Exists(aj) ? System.Text.RegularExpressions.Regex.Match(File.ReadAllText(aj), "\"PastaTrabalho\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"") : null;
+                            if (mt != null && mt.Success) trab = System.Text.RegularExpressions.Regex.Unescape(mt.Groups[1].Value);
+                        }
+                        catch { }
+                        trab ??= Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Clara Studio");
+                        var sug = Path.Combine(trab, "Imagens");
+                        Responder(id, new { ok = true, pasta = Directory.Exists(sug) ? sug : null }); return;
+                    }
+                    case "ilustracaoBuscar":
+                    {
+                        // "Ilustração AAAA-MM-DD – tema.png" (vertical, Capa do folheto) vence "Abertura AAAA-MM-DD – tema.png" (16:9)
+                        var pasta = Convert.ToString(m["pasta"]); var dia = Convert.ToString(m["data"]);
+                        if (string.IsNullOrWhiteSpace(pasta) || !Directory.Exists(pasta) || !System.Text.RegularExpressions.Regex.IsMatch(dia ?? "", @"^\d{4}-\d{2}-\d{2}$"))
+                        { Responder(id, new { ok = true, achou = false }); return; }
+                        var ext = new[] { ".png", ".jpg", ".jpeg", ".webp" };
+                        var arqs = new DirectoryInfo(pasta).GetFiles().Where(f => ext.Contains(f.Extension.ToLowerInvariant()) && f.Length < 40_000_000).ToList();
+                        FileInfo Achar(string prefixo) => arqs.Where(f => f.Name.StartsWith(prefixo + " " + dia, StringComparison.OrdinalIgnoreCase)).OrderByDescending(f => f.LastWriteTime).FirstOrDefault();
+                        var fi = Achar("Ilustração"); var tipoIl = "ilustracao";
+                        if (fi == null) { fi = Achar("Abertura"); tipoIl = "abertura"; }
+                        if (fi == null) { Responder(id, new { ok = true, achou = false }); return; }
+                        var tema = System.Text.RegularExpressions.Regex.Replace(Path.GetFileNameWithoutExtension(fi.Name), @"^\S+\s+\d{4}-\d{2}-\d{2}\s*[–-]?\s*", "");
+                        var mime = fi.Extension.ToLowerInvariant() switch { ".jpg" or ".jpeg" => "image/jpeg", ".webp" => "image/webp", _ => "image/png" };
+                        Responder(id, new { ok = true, achou = true, nome = fi.Name, tipoIl, tema, mime, base64 = Convert.ToBase64String(File.ReadAllBytes(fi.FullName)) }); return;
                     }
                     // ----- (1.8.10 / Secretaria) imagens dos avisos de uma celebração (para o Holyrics) -----
                     case "imagensEscolherPasta":
@@ -1012,6 +1053,9 @@ namespace MiguelAngelus
                 try { ndi = EnvioNdi.Criar(string.IsNullOrWhiteSpace(nome) ? "MiguelAngelus Letras" : nome.Trim(), out erroNdi); }
                 catch (Exception ex) { erroNdi = ex.Message; ndi = null; }
                 if (ndi != null) erroNdi = null;
+                // (1.9.27) ligado com o telão fechado (depois de já ter sido aberto): começa transparente
+                if (ndi != null && JanelaProjecao.JaAbriu && JanelaProjecao.Aberta == null) ndi.Ocultar(true);
+                if (!assinouTelao) { assinouTelao = true; JanelaProjecao.AbriuOuFechou += aberta => ndi?.Ocultar(!aberta); }
             }
             else if (!ligar && ndi != null) { ndi.Dispose(); ndi = null; erroNdi = null; }
             relogioNdi.Enabled = ndi != null || ndiTelao != null;
@@ -1096,8 +1140,11 @@ namespace MiguelAngelus
         // (1.8.5) a janela de projeção aberta agora, para o envio do telão inteiro por NDI (lida de outra linha)
         internal static volatile IntPtr Atual;
         internal static JanelaProjecao Aberta;
-        protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Atual = Handle; Aberta = this; }
-        protected override void OnFormClosed(FormClosedEventArgs e) { if (Atual == Handle) { Atual = IntPtr.Zero; Recorte = Rectangle.Empty; } if (Aberta == this) Aberta = null; base.OnFormClosed(e); }
+        protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Atual = Handle; Aberta = this; JaAbriu = true; AbriuOuFechou?.Invoke(true); }
+        internal static bool JaAbriu;
+        protected override void OnFormClosed(FormClosedEventArgs e) { if (Atual == Handle) { Atual = IntPtr.Zero; Recorte = Rectangle.Empty; } if (Aberta == this) Aberta = null; base.OnFormClosed(e); if (Aberta == null) AbriuOuFechou?.Invoke(false); }
+        // (1.9.27, backlog 17 do Cast) para o NDI de letras ficar transparente com o telão fechado
+        internal static event Action<bool> AbriuOuFechou;
 
         // ---------- (1.9.18) margem de segurança da TV ----------
         // Muitas TVs cortam as bordas da imagem (overscan): o texto de cima e de baixo some. A janela continua cobrindo a

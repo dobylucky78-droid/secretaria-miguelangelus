@@ -94,6 +94,12 @@ function idsDoTextoDeOE(tx, regra, outros = []) {
     let melhor = 0;
     for (const id of candidatos) { const p = pontos(id); if (p > melhor) { melhor = p; prefId = id; } }
     if (melhor < 2) prefId = null;
+    // (1.9.28) o roteiro tem um prefácio que não é nenhum dos guardados, e dos prefácios do dia só um ainda não tem texto
+    // ("Advento I ou I-A": o I está guardado e não casou → é o I-A)
+    if (!prefId && /digno e justo/.test(corpo) && regra?.prefs?.length > 1) {
+      const semTexto = regra.prefs.filter(id => !Euc.dados.textos[id]?.texto);
+      if (semTexto.length === 1) prefId = semTexto[0];
+    }
     // sem texto que case: dia com um prefácio só (Páscoa, Pentecostes…) é ele
     if (!prefId && regra?.modo === 'rigido' && regra.prefs?.length === 1) prefId = regra.prefs[0];
     // Reconciliação: o próprio dela, se nada mais casou
@@ -207,14 +213,22 @@ function linhasFitilhos() {
   L.push({ parte: 'Missa do dia', pag: f.dia || pDia,
     det: (op ? op.nome : 'Dia de semana com Missa própria (Próprio do Tempo)') + ' · coleta, oferendas e depois da comunhão',
     falta: 'anote a página ↓', conf: !f.dia && chDia && aConferir(chDia) });
-  L.push({ parte: 'Rito da Missa', pag: pp('mr-inicio').pag, det: 'Ritos iniciais', conf: aConferir('mr-inicio') });
+  // (MAT-0022) Ato Penitencial na 3ª fórmula livre ou cantada: a rubrica fica nas p. 435–436 (3ª edição)
+  const ap3 = (r?.itens || []).some(x => typeof atoNaTerceira === 'function' && atoNaTerceira(x) && (x.tipo === 'canto' || x.formula === '3-livre'));
+  // (1.9.33, Luciano 24/11) a saudação do roteiro (escolhida ou reconhecida no folheto): C a H e a do bispo ficam em outra página
+  const foS = typeof saudacaoDoRoteiro === 'function' ? Ordinario.formulaDe('saudacao', saudacaoDoRoteiro(r)) : null;
+  const pS = foS?.id && foS.pag && foS.pag !== 'mr-inicio' ? pp(foS.pag).pag : '';
+  const saud = foS?.id ? ' · ' + foS.nome.replace(/:\s*".*$/, '') + (pS ? ` (p. ${pS})` : '') : '';
+  L.push({ parte: 'Rito da Missa', pag: pp('mr-inicio').pag, det: 'Ritos iniciais' + saud + (ap3 ? ' · Ato Penitencial: 3ª fórmula livre ou cantada (p. 435–436 na 3ª edição)' : ''), conf: aConferir('mr-inicio') });
   if (oe && oe.pref !== 'livre' && (!prefId || prefId === oe.proprio))
     L.push({ parte: 'Prefácio', junto: true, det: 'Vem junto com a Oração Eucarística (prefácio próprio)' });
   else {
     const id = prefId || (regra.prefs.length === 1 ? regra.prefs[0] : null);
     L.push({ parte: 'Prefácio', pag: id ? pp(id).pag : '', det: id ? nomeEuc(id) + (prefId ? '' : ' (o do dia)') : `Escolha no roteiro (do dia: ${nomesPrefsRegra(regra)})`, falta: '—' });
   }
-  L.push({ parte: 'Oração Eucarística', pag: oeId ? pp(oeId).pag : '', det: oeId ? nomeEuc(oeId) : 'Escolha no roteiro (✝ catálogo)', falta: '—' });
+  const kMf = typeof misterioDoRoteiro === 'function' ? misterioDoRoteiro(r) : '';
+  const mf = kMf ? ` · Mistério da Fé: ${kMf}ª aclamação` : '';
+  L.push({ parte: 'Oração Eucarística', pag: oeId ? pp(oeId).pag : '', det: (oeId ? nomeEuc(oeId) : 'Escolha no roteiro (✝ catálogo)') + mf, falta: '—' });
   L.push({ parte: 'Rito da Comunhão', pag: pp('mr-comunhao').pag, det: 'Pai-Nosso e ritos da comunhão', conf: aConferir('mr-comunhao') });
   const [kB, nomeB, idB] = bencaoFim(bencaoDoRoteiro(r));
   L.push({ parte: 'Bênção final', pag: f.bencaoPag || pp(idB).pag, det: nomeB.replace(/ \(anote.*\)$/, '') + (['povo', 'solene'].includes(kB) && !f.bencaoPag ? ' (começo da seção; anote a página exata abaixo)' : ''),

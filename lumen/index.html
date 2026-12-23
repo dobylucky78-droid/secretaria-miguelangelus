@@ -8,7 +8,7 @@
 <script>try { if (localStorage.getItem('lumen.temaApp') === 'claro') document.documentElement.dataset.temaApp = 'claro'; } catch (_) {}
   // (Secretaria MiguelAngelus 1.0) o mesmo programa aberto no modo Secretaria: só Agenda e Avisos (index.html?app=secretaria)
   const SECRETARIA = new URLSearchParams(location.search).get('app') === 'secretaria';
-  const VERSAO_SECRETARIA = '1.9.2';   // versão da Secretaria (a do .iss e do .csproj precisam bater)
+  const VERSAO_SECRETARIA = '1.9.3';   // versão da Secretaria (a do .iss e do .csproj precisam bater)
   if (SECRETARIA) { document.documentElement.classList.add('app-secretaria'); document.title = 'Secretaria MiguelAngelus ' + VERSAO_SECRETARIA; }</script>
 <link rel="icon" type="image/svg+xml" href="img/icone.svg">
 </head>
@@ -25,7 +25,7 @@
     </div>
     <div class="splash-info">
       <div class="splash-gratis"><b>Gratuito · uso livre</b></div>
-      <div data-versao>Versão 1.9.23</div>
+      <div data-versao>Versão 1.9.33</div>
       <div>© 2026</div>
       <div><b>PASCOM</b></div>
       <div><b>São José Operário Ilha</b></div>
@@ -126,13 +126,13 @@ if (SECRETARIA) {
         <hr>
         <button data-menu="folhetoOnline">🌐 Baixar folheto da Arquidiocese…</button>
         <button data-menu="liturgiaDia">📖 Liturgia diária automática (Paulus)…</button>
-        <button data-menu="partiturasFolheto">🎼 Partituras do folheto (PDF do domingo)…</button>
+        <button data-menu="partiturasFolheto">🎼 Ligar partituras do folheto aos cantos (PDF do domingo)…</button>
         <hr>
         <button data-menu="celular">📱 Controle pelo celular…</button>
         <hr>
         <button data-menu="temaLiturgico">✝ Temas por tempo litúrgico…</button>
         <button data-menu="avisosParoquiais">📢 Avisos paroquiais…</button>
-        <button data-menu="roteirosRepetidos">🧹 Juntar roteiros repetidos…</button>
+        <button data-menu="roteirosRepetidos">🧹 Roteiros repetidos (escolher qual fica)…</button>
       </div>
     </div>
     <div class="menu"><button class="menu-titulo">Ajuda</button>
@@ -242,7 +242,6 @@ if (SECRETARIA) {
       </div>
       <button id="btnFolhetoOnline" class="euc-atalho" title="Baixar o folheto &quot;A Missa&quot; (versão Celular) direto do site da Arquidiocese e montar os roteiros">🌐 Baixar folheto da Arquidiocese</button>
       <button id="btnLiturgiaDia" class="euc-atalho" title="Monta os roteiros do dia com as leituras da Liturgia Diária (Paulus ou API) — Missas sem folheto: dias de semana e solenidades">📖 Liturgia do dia (Missas sem folheto)</button>
-      <button id="btnPartFolheto" class="euc-atalho" title="Lê o PDF de partituras do domingo inteiro (ex.: Folheto Povo de Deus, São Paulo), separa as músicas e liga cada uma ao canto do roteiro aberto, para os músicos verem no celular">🎼 Partituras do folheto</button>
       <input type="file" id="arqFolheto" accept=".pdf,.docx,.txt,.doc" hidden>
 
       <div class="separador">Roteiro aberto</div>
@@ -272,6 +271,7 @@ if (SECRETARIA) {
         <button id="btnLetrasRoteiro" hidden title="Roteiro importado antes da versão 1.6.14: põe as letras P. (padre) e T. (todos) nas falas, como nos folhetos importados agora">🅿 Pôr P./T.</button>
         <button id="btnConferirTextos" title="Procura palavras partidas com hífen no fim da linha do folheto (mor-te) e junta as que você marcar. Ênclise (amá-lo), mesóclise (dar-se-á) e palavras compostas ficam como estão.">🔎 Conferir textos</button>
         <button id="btnTextosParoquia" title="Antífonas e orações do dia guardadas pela paróquia para esta celebração (só nos computadores dela)">📚 Textos da paróquia</button>
+        <button id="btnPartFolheto" title="(MAT-0028) Lê o PDF de partituras do domingo inteiro (ex.: Folheto Povo de Deus, São Paulo), separa as músicas e liga cada uma ao canto DESTE roteiro, para os músicos verem no celular. Não cria roteiro.">🎼 Ligar partituras aos cantos…</button>
         <button id="btnDuplicarRoteiro" title="Duplicar este roteiro">⎘ Duplicar</button>
         <button id="btnExcluirRoteiro" class="perigo" title="Excluir este roteiro">✕ Excluir</button>
       </div>
@@ -291,6 +291,7 @@ if (SECRETARIA) {
         <button id="btnImportarTxt" title="Importar letras de arquivos .txt (um canto por arquivo)">Importar .txt</button>
       </div>
       <button id="btnFolhetosLote" title="Selecione vários folhetos (PDF, .docx ou .txt): guarda os cantos e as orações eucarísticas (não cria roteiros)">📄 Ler folhetos antigos (cantos e orações)…</button>
+      <button id="btnPartFolhetoCantos" title="(MAT-0028) Atalho: lê o PDF de partituras do domingo e liga cada música ao canto do roteiro aberto (o mesmo botão que fica no Roteiro aberto)">🎼 Ligar partituras do folheto aos cantos do roteiro aberto…</button>
       <div class="linha">
         <button id="btnImportarCantos" title="Trazer cantos (com cifras e favoritos) de um arquivo .json exportado por outro MiguelAngelus">⤓ Importar cantos…</button>
         <button id="btnExportarFav" title="Salvar os favoritos e os cantos com cifra num arquivo .json (para outro computador ou paróquia)">⤒ Exportar favoritos</button>
@@ -463,6 +464,7 @@ if (SECRETARIA) {
         <button data-add="avisos" title="Tela de avisos paroquiais: título chamativo e os avisos programados para a data">Avisos</button>
         <button data-add="eventos" title="Apresentar eventos: os eventos marcados (aba 🎉 Eventos), cada um com o cartaz e o QR code, passando sozinhos no telão">🎉 Apresentar eventos</button>
         <button data-add="campanhas" title="Campanhas de arrecadação (feitas na Secretaria MiguelAngelus): a arte, o Pix e quanto já foi arrecadado, passando sozinhas no telão. Entra depois dos Avisos">💝 Campanhas</button>
+        <button data-add="apresentacao" title="Apresentação de slides (imagens, texto ou PDF): pode passar sozinha, com o tempo de cada slide, e recomeçar; com ↻ ligado, repete em bloco com eventos, campanhas e vídeos vizinhos">▶ Apresentação</button>
         <button data-add="midia" title="Vídeo, áudio, apresentação ou câmera">Mídia</button>
       </div>
     </section>
@@ -485,11 +487,24 @@ if (SECRETARIA) {
         <button type="button" data-ajsec="ndi">📡 Transmissão (OBS)</button>
         <button type="button" data-ajsec="celular">📱 Controle pelo celular</button>
         <button type="button" data-ajsec="joystick">🎮 Joysticks</button>
+        <button type="button" data-ajsec="ilustracoes">🎨 Ilustrações do Studio</button>
         <button type="button" data-ajsec="sync">☁ Sincronização</button>
         <button type="button" data-ajsec="backup">💾 Backup</button>
       </nav>
 
       <div class="ajustes-paineis">
+        <section data-ajpainel="ilustracoes">
+          <h3>🎨 Ilustrações do Clara Studio</h3>
+          <p class="sutil pequeno">Nas <b>Missas da semana</b> (Liturgia do dia, sem folheto), a <b>Abertura</b> pode vir com a ilustração do dia feita no Clara Studio. Ao montar o roteiro, o MiguelAngelus procura nesta pasta um arquivo com a data da celebração: <b>"Ilustração AAAA-MM-DD …"</b> (vertical, entra com o layout <i>Capa do folheto</i>) ou <b>"Abertura AAAA-MM-DD …"</b> (16:9, entra como <i>Só a imagem</i>). Nunca troca uma imagem que você escolheu à mão; no item da Abertura, o botão <b>🎨 Ilustração do Studio</b> busca de novo.</p>
+          <div class="campo">Pasta das ilustrações <b id="ilPasta" style="word-break:break-all"></b></div>
+          <span class="linha" style="gap:6px;flex-wrap:wrap">
+            <button type="button" id="ilSugerir" title="Usa a pasta Imagens do Clara Studio instalado neste computador">🎨 Usar a pasta do Studio</button>
+            <button type="button" id="ilEscolher">📂 Escolher pasta…</button>
+            <button type="button" id="ilDesligar" class="perigo">Desligar</button></span>
+          <p id="ilSoApp" class="sutil pequeno" hidden>Só no programa instalado (MiguelAngelus.exe), não no navegador.</p>
+          <p class="sutil pequeno">Vale só neste computador. Sem pasta escolhida, fica desligado.</p>
+        </section>
+
         <section data-ajpainel="app">
           <h3>🖥️ Aparência do app</h3>
           <label class="campo">Cores desta tela (a do operador)
@@ -621,6 +636,9 @@ if (SECRETARIA) {
             <label class="campo">Cor <input type="color" data-cfg="corRespostaCor"></label>
           </div>
           <label class="check" title="Junta os versos de cada estrofe do salmo num parágrafo, em vez de uma linha por verso como no folheto"><input type="checkbox" data-cfg="salmoCorrido"> Salmo em texto corrido (não quebra a linha a cada verso)</label>
+          <label class="check" title="Ao projetar, o slide no ar fica na primeira linha da grade e o item no ar no topo do roteiro (nos cantos a grade rola como antes). Não rola enquanto você edita um texto ou logo depois de rolar a lista com o mouse."><input type="checkbox" data-cfg="noArNoTopo"> Manter o slide e o item no ar no topo da lista</label>
+          <label class="check" title="O salmista propõe o refrão (slide S.) e a assembleia repete (slide T.), como prevê a Introdução ao Lecionário"><input type="checkbox" data-cfg="salmoSalmista"> Salmo: o salmista anuncia o refrão antes do povo (S. → T.)</label>
+          <label class="check" title="Depois da última estrofe e do refrão, o refrão mais uma vez como conclusão"><input type="checkbox" data-cfg="salmoRefraoFim"> Salmo: repetir o refrão no fim, como conclusão</label>
           <p class="sutil pequeno">As imagens dos cantos da tela (brasão, padroeiro…) ficam em <b>Agenda → Paróquia</b>, para cada comunidade.</p>
 
           <h3 class="aj-sub">📺 Margem de segurança da TV</h3>
@@ -633,7 +651,7 @@ if (SECRETARIA) {
 
           <h3 class="aj-sub">📏 Tamanho dos slides</h3>
           <label class="check auto-chave" title="A cada slide, o programa calcula o tamanho da letra, as linhas e o espaço entre as palavras para o texto ocupar toda a área das margens abaixo"><input type="checkbox" data-cfg="slideAuto"> ✨ <b>Automático</b>: a letra, as linhas e o espaço entre as palavras se ajustam a cada slide para ocupar toda a área das margens</label>
-          <p class="sutil pequeno auto-dica">Para <b>separar</b> um slide em dois, deixe uma <b>linha em branco</b> no texto (Enter duas vezes); para <b>juntar</b>, tire a linha em branco.
+          <p class="sutil pequeno auto-dica">Para <b>separar</b> um slide em dois, deixe uma <b>linha em branco</b> no texto (Enter duas vezes); para <b>juntar</b>, tire a linha em branco. <b>Shift+Enter</b> deixa uma linha vazia dentro do mesmo slide.
             Cada slide tem no máximo 6 linhas (7 quando a última ficaria sozinha): um bloco maior é dividido sozinho, em partes iguais e no fim de uma frase. Negrito, itálico, sublinhado e cores do editor continuam valendo.</p>
           <label class="check so-manual"><input type="checkbox" data-cfg="quebraAuto"> Limitar linhas e caracteres por slide</label>
           <div class="linha so-manual">
@@ -708,7 +726,7 @@ if (SECRETARIA) {
           <div class="pix-cadeado linha" id="pixCadeado"></div>
           <div class="pix-cfg" id="pixCfg">
             <div><b>QR code</b><div class="pix-prev" id="pixPrevQr"></div><div id="pixRecebedor" class="pix-rec" hidden></div>
-              <span class="linha"><button type="button" data-pix="qr">Escolher imagem…</button><button type="button" data-pixtirar="qr" class="perigo">Tirar</button></span></div>
+              <span class="linha"><button type="button" data-pix="qr">Escolher imagem…</button><button type="button" data-pix="gerar" title="Sem a imagem do banco: o programa monta o QR com a chave Pix, o nome e a cidade">Gerar pela chave…</button><button type="button" data-pixtirar="qr" class="perigo">Tirar</button></span></div>
             <div><b>Faixa com a chave (para conferir)</b><div class="pix-prev larga" id="pixPrevFaixa"></div>
               <span class="linha"><button type="button" data-pix="faixa">Escolher imagem…</button><button type="button" data-pixtirar="faixa" class="perigo">Tirar</button></span></div>
           </div>
@@ -803,6 +821,13 @@ if (SECRETARIA) {
             <button type="button" id="btnSyncAgora">☁ Sincronizar agora</button>
             <span id="syncInfo" class="status" style="flex:1"></span>
           </div>
+          <label class="campo">Ao fechar o programa
+            <select id="syncAoFechar" title="Vale só para este computador">
+              <option value="">Perguntar</option>
+              <option value="sincronizar">Sempre sincronizar</option>
+              <option value="fechar">Sempre fechar sem sincronizar</option>
+            </select>
+          </label>
           <p class="sutil pequeno">Ao abrir, o MiguelAngelus pega o que há de mais novo; ao fechar (e a cada 3 min), envia o que mudou aqui.
             Vão para a nuvem: roteiros, cantos, orações, apresentações, Bíblias e a Agenda. Vídeos e áudios só se você escolher
             (eles aparecem nos outros computadores com <b>⬇ Baixar</b>). Os ajustes do telão e do NDI ficam só neste computador.</p>
@@ -910,6 +935,7 @@ if (SECRETARIA) {
         <label class="campo">Dia <select id="agDia"></select></label>
         <label class="campo">Hora <input type="time" id="agHora" value="19:00"></label>
         <label class="campo">Tipo <select id="agTipo"></select></label>
+        <label class="campo" id="agTercoVersaoLbl" hidden title="O roteiro desta celebração já nasce com o terço nesta versão (Ajustes → 📿 Terço → Versões do terço)">Versão do terço <select id="agTercoVersao"></select></label>
         <label class="campo">Local <select id="agLocal"></select></label>
         <label class="campo ag-desc">Descrição <small class="sutil">(opcional)</small> <input id="agDescricao" placeholder="Ex.: Missa Matriz"></label>
         <button id="btnAgAdicionar" class="primario">Adicionar</button>
@@ -1429,6 +1455,7 @@ if (SECRETARIA) {
       <button id="ordRestaurar" value="restaurar" formnovalidate>Restaurar original</button>
       <button type="button" id="ordArquivo" hidden title="Lê um arquivo .txt com as fórmulas (1ª, 2ª, 3ª e as invocações de cada tempo) e guarda todas de uma vez">📄 Trazer as fórmulas de um arquivo .txt</button>
       <input type="file" id="ordArquivoInput" accept=".txt,text/plain" hidden>
+      <button type="button" id="ordDoFolheto" hidden title="Procura esta saudação nos roteiros que vieram de folheto (os de domingo) e copia o texto para cá">📄 Trazer do folheto</button>
       <span class="espaco"></span>
       <button value="cancelar" formnovalidate>Cancelar</button>
       <button value="salvar" class="primario">Salvar</button>
@@ -1470,26 +1497,28 @@ if (SECRETARIA) {
     </div>
     <label class="campo">Abertura <small class="sutil">— vazio: Sinal da cruz, Creio, Pai-Nosso, 3 Ave-Marias e Glória</small>
       <textarea name="abertura" rows="5"></textarea></label>
-    <details class="tv-med"><summary>Cada mistério (ou dezena) <small class="sutil">— título próprio e meditação, opcionais</small></summary>
-      <p class="sutil pequeno">Com <b>título</b>, a parte vira uma dezena de tema próprio ("1ª Dezena — Nazaré: Escola da vocação"), no lugar do mistério do dia. A <b>meditação</b> vem depois do anúncio.</p>
-      <label class="campo">1º — título <small class="sutil">(opcional)</small><input name="tit1" placeholder="vazio: o 1º mistério do dia"></label>
-      <label class="campo">1º — meditação <textarea name="med1" rows="4"></textarea></label>
-      <label class="campo">2º — título <small class="sutil">(opcional)</small><input name="tit2" placeholder="vazio: o 2º mistério do dia"></label>
-      <label class="campo">2º — meditação <textarea name="med2" rows="4"></textarea></label>
-      <label class="campo">3º — título <small class="sutil">(opcional)</small><input name="tit3" placeholder="vazio: o 3º mistério do dia"></label>
-      <label class="campo">3º — meditação <textarea name="med3" rows="4"></textarea></label>
-      <label class="campo">4º — título <small class="sutil">(opcional)</small><input name="tit4" placeholder="vazio: o 4º mistério do dia"></label>
-      <label class="campo">4º — meditação <textarea name="med4" rows="4"></textarea></label>
-      <label class="campo">5º — título <small class="sutil">(opcional)</small><input name="tit5" placeholder="vazio: o 5º mistério do dia"></label>
-      <label class="campo">5º — meditação <textarea name="med5" rows="4"></textarea></label>
+    <div class="linha">
+      <label class="campo" title="Como cada grupo aparece no telão: Dezena, Saudação, Dor, Alegria… Vazio: os mistérios do dia">Nome do grupo <input name="rotulo" class="estreito" placeholder="vazio: mistérios"></label>
+      <label class="campo">Grupos <input name="grupos" type="number" min="1" max="15" class="estreito"></label>
+      <label class="campo">Contas menores por grupo <input name="contas" type="number" min="1" max="15" class="estreito"></label>
+      <label class="campo" title="Contas antes do 1º grupo, no desenho do terço (4 no terço comum: Pai-Nosso e 3 Ave-Marias; 0 = nenhuma)">Contas do pingente <input name="pingente" type="number" min="0" max="6" class="estreito"></label>
+    </div>
+    <details class="tv-med"><summary>Cada grupo (mistério, dezena, dor…) <small class="sutil">— título próprio e meditação, opcionais</small></summary>
+      <p class="sutil pequeno">Com <b>título</b>, a parte vira um grupo de tema próprio ("1ª Dezena — Nazaré: Escola da vocação"), no lugar do mistério do dia. A <b>meditação</b> vem depois do anúncio.</p>
+      <div id="tvGrupos"></div>
     </details>
     <div class="linha">
       <label class="campo">Conta maior <small class="sutil">— vazio: Pai-Nosso</small><textarea name="contaMaior" rows="3"></textarea></label>
-      <label class="campo">Contas menores (10×) <small class="sutil">— vazio: Ave-Maria</small><textarea name="contasMenores" rows="3"></textarea></label>
+      <label class="campo">Contas menores <small class="sutil">— vazio: Ave-Maria</small><textarea name="contasMenores" rows="3"></textarea></label>
     </div>
     <label class="check"><input type="checkbox" name="gloria"> Glória ao Pai depois da dezena (e a oração escolhida em "Depois do Glória")</label>
     <label class="campo">Depois da dezena, também <small class="sutil">— opcional</small><textarea name="depois" rows="2"></textarea></label>
     <label class="campo">Encerramento <small class="sutil">— vazio: Salve-Rainha (e Ladainha, se marcada) e Sinal da cruz</small><textarea name="final" rows="3"></textarea></label>
+    <p class="sutil pequeno">Dica: um bloco só com <b>[Pai-Nosso]</b>, <b>[Ave-Maria]</b>, <b>[Ave-Maria ×3]</b>, <b>[Glória ao Pai]</b>, <b>[Salve-Rainha]</b> ou <b>[Creio]</b> traz a oração inteira, como está em Orações.</p>
+    <details><summary>📖 História deste terço <small class="sutil">— aparece num botão no item do terço</small></summary>
+      <label class="campo">História <textarea name="historia" rows="4"></textarea></label>
+      <label class="campo">Para pesquisar (referência) <input name="referencia"></label>
+    </details>
     <div class="linha">
       <button type="button" id="btnTercoVersaoExcluir" class="perigo">Excluir</button>
       <span class="espaco"></span>
@@ -1602,6 +1631,26 @@ if (SECRETARIA) {
   </form>
 </dialog>
 
+<!-- ============ (1.9.27, MAT-0011) Roteiros repetidos: escolher qual fica ============ -->
+<dialog id="dlgRepetidos">
+  <form method="dialog" class="form">
+    <h2>Roteiros repetidos</h2>
+    <p class="sutil pequeno">Estas celebrações têm mais de um roteiro (em geral, montados em computadores diferentes antes de a nuvem
+      sincronizar). Marque <b>qual fica</b> em cada uma; as diferenças são comparadas com a marcada.</p>
+    <div id="repLista" class="rep-lista"></div>
+    <div class="rep-outras">
+      <b>As outras:</b>
+      <label><input type="radio" name="repOutras" value="guardar" checked> guardar como roteiros avulsos, com "(cópia)" no nome</label>
+      <label><input type="radio" name="repOutras" value="apagar"> apagar aqui e na nuvem</label>
+    </div>
+    <div class="linha">
+      <button value="depois" formnovalidate>Decidir depois</button>
+      <span class="espaco"></span>
+      <button value="aplicar" class="primario">Ficar com as marcadas</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- ============ Nomes dos cantos novos do folheto ============ -->
 <dialog id="dlgNomes">
   <form method="dialog" class="form">
@@ -1642,6 +1691,8 @@ if (SECRETARIA) {
     <p id="fecharInfo" style="margin:0"></p>
     <progress id="fecharBarra" class="fechar-barra" hidden></progress>
     <p id="fecharStatus" class="status" style="margin:0"></p>
+    <label id="fecharLembrarLinha" class="pequeno" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="fecharLembrar">
+      Lembrar minha escolha e não perguntar mais neste computador</label>
     <div class="linha" style="flex-wrap:wrap">
       <button id="btnFecharCancelar">Cancelar</button>
       <span class="espaco"></span>
@@ -1671,6 +1722,7 @@ if (SECRETARIA) {
 <script src="js/eucaristia.js"></script>
 <script src="js/assistente.js"></script>
 <script src="js/liturgiadia.js"></script>
+<script src="js/ilustracoes.js"></script>
 <script src="js/avisos.js"></script>
 <script src="js/avisosparoquiais.js"></script>
 <script src="js/impressao.js"></script>

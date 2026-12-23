@@ -21,6 +21,7 @@ const cifraParaPapel = t => t.split('\n').filter(l => !/^\s*[EBGDAe]\|/.test(l) 
 
 // Texto do item para a versão completa (sem repetir o refrão a cada estrofe, como no telão)
 function textoParaImprimir(it) {
+  if (kyrieJaDito(it)) return '';           // (MAT-0022) Kyrie que pula depois da 3ª fórmula
   if (it.tipo === 'canto') {
     const c = S.cantos.find(x => x.id === it.cantoId);
     if (c) return [it.textoAntes, letraNaOrdem(c), it.textoDepois].filter(t => (t || '').trim()).join('\n\n');
@@ -45,7 +46,9 @@ function htmlImpressao(r, modelo) {
     const res = resumoItem(it), c = it.tipo === 'canto' ? S.cantos.find(x => x.id === it.cantoId) : null;
     // (1.9.14) prefácio e oração eucarística: a página no Missal (pedido do Luciano)
     const pagEuc = ['prefacio', 'eucaristica'].includes(it.tipo) && typeof pagMissal === 'function' ? pagMissal(it.tipo === 'prefacio' ? it.prefId : it.oeId) : '';
-    const ficha = c ? [fichaCanto(c), c.tom ? 'Tom: ' + c.tom : ''].filter(Boolean).join(' · ') : pagEuc ? 'Missal ' + pagEuc : '';
+    // (MAT-0022) 3ª fórmula livre ou cantada do Ato Penitencial: a rubrica do Missal (3ª edição, p. 435–436)
+    const t3 = atoNaTerceira(it) && (it.tipo === 'canto' || it.formula === '3-livre') ? '3ª fórmula livre ou cantada · Missal p. 435–436' : '';
+    const ficha = [c ? [fichaCanto(c), c.tom ? 'Tom: ' + c.tom : ''].filter(Boolean).join(' · ') : pagEuc ? 'Missal ' + pagEuc : '', t3].filter(Boolean).join(' · ');
     const cab = `<div class="cab"><span class="n">${i + 1}</span><span class="rot">${esc(res.rot)}</span>
       <span class="tit">${esc(tirarMarcas(res.tit || ''))}</span>${ficha ? `<span class="ficha">${esc(ficha)}</span>` : ''}</div>`;
     let corpo = '';
@@ -78,6 +81,7 @@ function htmlImpressao(r, modelo) {
     .txt .quem { color: #b01c1c; }
     font.m-vermelho { color: #c8102e; } font.m-dourado { color: #9a6b00; } font.m-azul { color: #1d5fb0; } font.m-verde { color: #2e7d32; }
     font.m-roxo { color: #6a2c91; } font.m-branco, font.m-preto { color: inherit; }
+    font.m-todos { color: #9a6b00; font-weight: 700; }
     big.m-g { font-size: 1.2em; } big.m-gg { font-size: 1.45em; font-weight: 700; } small.m-pq { font-size: .8em; }
     pre.cifra { margin: 6px 0 0 26px; font: 10pt/1.25 Consolas, "Courier New", monospace; white-space: pre-wrap; }
     footer { margin-top: 10px; font: 8pt "Segoe UI", Arial, sans-serif; color: #999; text-align: right; }

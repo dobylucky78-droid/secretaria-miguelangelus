@@ -395,7 +395,7 @@ async function carregarEscala() {
 
 function telaPrincipal(aviso, ok) {
   const eu = S.eu, fs = eu.funcoes;
-  const secoes = [['agenda', '📅 Calendário pastoral'], fs.length && ['escala', '📋 Escala das Missas'], relPast().length && ['relatorio', '📝 Relatório do mês'],
+  const secoes = [['agenda', '📅 Calendário pastoral'], fs.length && ['escala', '📋 Escala das Missas'], relPast().length && ['relatorio', '📝 Relatório do mês'], relPast().length && ['pagina', '🌐 Página no site'],
     relPast().length && ['entregas', '📨 Entregas' + (S.entN ? `<span class="num" title="Pedidos da secretaria ainda sem entrega">${S.entN}</span>` : '')],
     !S.publico && ehCoord() && ['reunioes', '🤝 Reuniões' + (S.reuN ? `<span class="num" title="Encaminhamentos das suas pastorais ainda sem ✔">${S.reuN}</span>` : '')],
     (eu.coordena || []).length && ['membros', '👥 Membros' + (S.memN ? `<span class="num" title="Pessoas pedindo para entrar no grupo">${S.memN}</span>` : '')]].filter(Boolean);
@@ -403,6 +403,7 @@ function telaPrincipal(aviso, ok) {
   let corpo;
   if (S.secao === 'agenda') corpo = htmlAgenda(aviso, ok);
   else if (S.secao === 'relatorio') corpo = htmlRelatorio(aviso, ok);
+  else if (S.secao === 'pagina') corpo = htmlPagina(aviso, ok);
   else if (S.secao === 'entregas') corpo = htmlEntregas(aviso, ok);
   else if (S.secao === 'reunioes') corpo = htmlReunioes(aviso, ok);
   else if (S.secao === 'membros') corpo = htmlMembros(aviso, ok);
@@ -436,10 +437,12 @@ function telaPrincipal(aviso, ok) {
     if (b.dataset.secao === 'entregas') S.ent = null;
     if (b.dataset.secao === 'reunioes') S.reu = null;            // lê de novo ao entrar
     if (b.dataset.secao === 'membros') S.mem = null;
+    if (b.dataset.secao === 'pagina') S.pag = null;
     S.secao = b.dataset.secao; guardar.por('secao', S.secao); telaPrincipal();
   });
   if (S.secao === 'agenda') return ligarAgenda();
   if (S.secao === 'relatorio') return ligarRelatorio();
+  if (S.secao === 'pagina') return ligarPagina();
   if (S.secao === 'entregas') return ligarEntregas();
   if (S.secao === 'reunioes') return ligarReunioes();
   if (S.secao === 'membros') return ligarMembros();
@@ -826,6 +829,53 @@ function avisoDoDia(q, pastoral, id) {
     + (outros.length ? `⚠ Também marcado ${fim && fim > q.ini ? 'nesses dias' : 'neste dia'}: ${outros.map(item).join('; ')}. Pode pôr assim mesmo.` : '');
 }
 
+// ------------------------------------------------------------ (0.7.0) 🌐 a página da pastoral no site da paróquia
+function htmlPagina(aviso, ok) {
+  const ps = relPast();
+  if (!S.pagPast || !ps.some(p => p.id === S.pagPast)) S.pagPast = ps[0].id;
+  const r = S.pag ? (S.pag.paginas || []).find(x => x.pastoral === S.pagPast) || {} : null;
+  return `<div class="cartao"><h2>🌐 Página no site da paróquia</h2>${msg(aviso, ok)}
+    <p class="pequeno sutil">O texto que aparece na página da pastoral no site. A <b>Pascom confere antes de ir ao ar</b>. Os encontros do calendário aprovados entram sozinhos.
+      <b>Não ponha lista de membros, nomes nem celular de pessoas</b> (participar de pastoral é dado religioso, protegido pela LGPD).</p>
+    ${ps.length > 1 ? `<label>Pastoral <select id="pagPast">${ps.map(p => `<option value="${esc(p.id)}"${p.id === S.pagPast ? ' selected' : ''}>${esc(p.nome)}</option>`).join('')}</select></label>`
+      : `<p style="margin:0 0 12px"><b>${esc(ps[0].nome)}</b></p>`}
+    ${!r ? msg('Carregando…') : `<form id="fPag">
+      <label style="max-width:120px">Ícone (emoji) <input name="icone" maxlength="8" value="${esc(r.icone || '')}" placeholder="⛪"></label>
+      <label>Quem somos <span class="sutil">(o que a pastoral faz; linha em branco separa os parágrafos)</span>
+        <textarea name="sobre" maxlength="3000" style="min-height:9em">${esc(r.sobre || '')}</textarea></label>
+      <label>Encontros <span class="sutil">(quando e onde; uma linha por encontro)</span>
+        <textarea name="encontros" maxlength="800" style="min-height:4em" placeholder="Toda quarta, às 19h30, no salão paroquial">${esc(r.encontros || '')}</textarea></label>
+      <label>Como participar <textarea name="participar" maxlength="1500" style="min-height:5em">${esc(r.participar || '')}</textarea></label>
+      <label>Contato da pastoral <span class="sutil">(e-mail, Instagram ou WhatsApp DELA; vazio = "procure a secretaria")</span>
+        <input name="contato" maxlength="400" value="${esc(r.contato || '')}"></label>
+      <div class="linha"><button class="primario">Mandar para a Pascom</button></div>
+      ${r.em ? `<p class="rel-hist">Mandado por ${esc(r.porNome || '—')} em ${esc(quando(r.em))}.</p>` : ''}
+    </form>`}</div>`;
+}
+function ligarPagina() {
+  if ($('#pagPast')) $('#pagPast').onchange = e => { S.pagPast = e.target.value; telaPrincipal(); };
+  if (!S.pag) {
+    ocupado(true);
+    return chamar('pagina', { token: S.token }).then(r => { S.pag = r; telaPrincipal(); })
+      .catch(e => { if (e && e.sair) return telaEntrar(erroDe(e)); S.pag = { paginas: [] }; telaPrincipal(erroDe(e)); })
+      .finally(() => ocupado(false));
+  }
+  $('#fPag').onsubmit = async ev => {
+    ev.preventDefault();
+    const f = ev.target, dados = { token: S.token, pastoral: S.pagPast };
+    ['icone', 'sobre', 'encontros', 'participar', 'contato'].forEach(k => { dados[k] = f[k].value; });
+    ocupado(true);
+    try { const r = await chamar('paginaSalvar', dados); S.pag = await chamar('pagina', { token: S.token }); telaPrincipal(r.msg, true); }
+    catch (e) {
+      if (e && e.sair) return telaEntrar(erroDe(e));
+      const ps = S.pag.paginas || (S.pag.paginas = []), x = ps.find(q => q.pastoral === S.pagPast) || (ps.push({ pastoral: S.pagPast }), ps[ps.length - 1]);
+      ['icone', 'sobre', 'encontros', 'participar', 'contato'].forEach(k => { x[k] = f[k].value; });     // não perde o que foi escrito
+      telaPrincipal(erroDe(e));
+    }
+    finally { ocupado(false); }
+  };
+}
+
 // ------------------------------------------------------------ 📝 relatório das atividades do mês (por pastoral)
 const relPast = () => (S.eu && S.eu.relatorio) || [];      // (0.3.0) só as pastorais marcadas para a pessoa
 function mesPadraoRel() {   // até o dia 15, o relatório é do mês que passou
@@ -1158,7 +1208,7 @@ function htmlSituacao(ev) {
   return h ? `<p class="ag-situ">${h}</p>` : '';
 }
 
-// detalhes do evento: todos veem; quem pode mudar vê o ✏
+// detalhes do evento: todos veem; quem pode mudar vê o ✏️
 function telaDetalhe(ev) {
   if (!ev) return telaPrincipal();
   $('#raiz').onclick = null;
@@ -1178,7 +1228,7 @@ function telaDetalhe(ev) {
     : S.publico || (S.ag && S.ag.membro) ? '' : `<p class="pequeno sutil">${ev.origem === 'sec' || ev.origem === 'reu' ? '' : `Posto por ${esc(ev.autorNome || '—')}${ev.porNome && ev.em ? ` · última mudança: ${esc(ev.porNome)}, ${esc(quando(ev.em))}` : ''}.<br>`}
       ${ev.meu ? '' : quemMuda}</p>`}
     <div class="linha"><button type="button" id="agVoltar">◀ Voltar</button><span class="espaco"></span>
-      ${ev.meu ? '<button type="button" id="agMudar">✏ Mudar ou apagar</button>' : ''}</div></div>`;
+      ${ev.meu ? '<button type="button" id="agMudar">✏️ Mudar ou apagar</button>' : ''}</div></div>`;
   $('#agVoltar').onclick = () => telaPrincipal();
   $('#agIcs').onclick = () => baixarIcs(ev);
   if ($('#agMudar')) $('#agMudar').onclick = () => telaEvento(ev);
@@ -1199,7 +1249,7 @@ function telaEvento(ev, dia, aviso, rascunho) {
   const regra = admin ? '' : novo ? 'O evento fica ⏳ provisório (só os coordenadores veem) até a secretaria aprovar.'
     : aprovadoJa ? 'Nome, pastoral e detalhes mudam na hora. <b>Dia, horário, lugar e recursos</b> vão para a aprovação da secretaria; até lá, vale o que está aprovado.'
     : 'Continua ⏳ provisório até a secretaria aprovar.';
-  $('#raiz').innerHTML = `<div class="cartao"><h2>${novo ? '＋ Novo evento' : '✏ Mudar evento'}</h2>${msg(aviso)}
+  $('#raiz').innerHTML = `<div class="cartao"><h2>${novo ? '＋ Novo evento' : '✏️ Mudar evento'}</h2>${msg(aviso)}
     ${novo ? '' : htmlSituacao(ev)}${regra ? `<p class="pequeno sutil">${regra}</p>` : ''}
     <form id="fEv">
       <label>Nome do evento <input name="titulo" required maxlength="120" value="${esc(e.titulo)}" placeholder="Ex.: Retiro dos crismandos"></label>

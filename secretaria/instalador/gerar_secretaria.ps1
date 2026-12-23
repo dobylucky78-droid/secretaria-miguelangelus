@@ -45,7 +45,9 @@ Assinar $instalador
 
 # 4) cópias: com número (anexo da versão no GitHub) e com nome fixo
 # (https://github.com/dobylucky78-droid/secretaria-miguelangelus/releases/latest/download/Instalar-Secretaria-MiguelAngelus.exe)
-$mesa = Split-Path $raiz -Parent
+# Projeto MiguelAngelus\Secretaria MiguelAngelus\Instaladores (a pasta acima de Lumen)
+$mesa = Join-Path (Split-Path $raiz -Parent) 'Secretaria MiguelAngelus\Instaladores'
+New-Item -ItemType Directory -Force $mesa | Out-Null
 Copy-Item $instalador (Join-Path $mesa $nomeInstalador) -Force
 Copy-Item $instalador (Join-Path $mesa 'Instalar-Secretaria-MiguelAngelus.exe') -Force
 Write-Host "Pronto: $nomeInstalador assinado por $assinante"

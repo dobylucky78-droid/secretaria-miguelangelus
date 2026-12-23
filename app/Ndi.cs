@@ -164,10 +164,22 @@ namespace MiguelAngelus
             catch { return null; }
         }
 
+        // (1.9.27, backlog 17 do Cast) o telão fechou: a fonte de letras fica transparente (não "polui" a cena do OBS/Cast);
+        // reabriu: volta o que estava. Quem nunca abriu o telão (só o NDI no OBS) não é afetado.
+        volatile bool oculto;
+        public void Ocultar(bool sim)
+        {
+            if (oculto == sim) return;
+            oculto = sim;
+            if (sim) Trocar(new byte[quadro.Length], ultimaFaixa.Transicao);
+            else Desenhar(ultimaFaixa);
+        }
+
         public void Desenhar(Faixa f)
         {
             ultimaFaixa = f ?? new Faixa();
             f = ultimaFaixa;
+            if (oculto) return;      // guarda para quando o telão voltar
             using (var bmp = new Bitmap(L, A, PixelFormat.Format32bppArgb))
             {
                 using (var g = Graphics.FromImage(bmp))

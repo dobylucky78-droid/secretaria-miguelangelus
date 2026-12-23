@@ -661,11 +661,27 @@ function escutarRespostasSync() {
 
 // ---------- ao fechar: confirmar e mandar para a nuvem ----------
 const paraPrograma = msg => window.chrome.webview.postMessage(msg);
-function confirmarFechar() {
+// (MAT-0030) S.config.syncAoFechar: '' = perguntar · 'sincronizar' · 'fechar' (vale só para este computador)
+async function guardarEscolhaFechar() {
+  const cx = $('#fecharLembrar');
+  if (!cx?.checked) return;
+  S.config.syncAoFechar = cx.dataset.escolha;
+  const sel = $('#syncAoFechar'); if (sel) sel.value = S.config.syncAoFechar;
+  try { await DB.salvar('config', { id: 'geral', valor: S.config }); } catch (_) {}   // direto (o salvarConfig espera 300 ms e o programa fecha antes)
+}
+async function confirmarFechar() {
   if (!ligadaSync()) return paraPrograma({ tipo: 'podeFechar' });
   ligarFechar();                                       // (caso feche antes de terminar de abrir)
   paraPrograma({ tipo: 'segurarFechar' });            // o programa espera a resposta desta janela
+  // (MAT-0030) Google Drive sem o arquivo do Google ou com a conta desconectada: não tem como sincronizar, fecha direto
+  if (S.config.syncModo === 'google') {
+    try { const st = await arqApp('googleStatus', {}, 4000); if (!st.temCliente || !st.conectado) return paraPrograma({ tipo: 'podeFechar' }); } catch (_) {}
+  }
+  const escolha = S.config.syncAoFechar || '';
+  if (escolha === 'fechar') return paraPrograma({ tipo: 'podeFechar' });
   const dlg = $('#dlgFechar'), pend = Sync.sujo || Sync.estado.removidos.length > 0;
+  const cx = $('#fecharLembrar'); if (cx) cx.checked = false;
+  const lembrar = $('#fecharLembrarLinha'); if (lembrar) lembrar.hidden = !!escolha;
   $('#fecharInfo').innerHTML = pend
     ? '<b>Há mudanças neste computador</b> que ainda não foram para a nuvem. Sincronize para os outros computadores receberem.'
     : 'Tudo o que foi feito aqui já está na nuvem. Pode sincronizar mesmo assim, para garantir.';
@@ -674,10 +690,13 @@ function confirmarFechar() {
   dlg.querySelectorAll('button').forEach(b => { b.disabled = false; });
   $('#btnFecharSync').textContent = '☁ Sincronizar e fechar';
   if (!dlg.open) dlg.showModal();
+  if (escolha === 'sincronizar') { sincronizarEFechar(); return; }   // (MAT-0030) escolha lembrada: já começa; se falhar, os botões voltam
   $('#btnFecharSync').focus();
 }
 async function sincronizarEFechar() {
   const dlg = $('#dlgFechar');
+  const cx = $('#fecharLembrar'); if (cx) cx.dataset.escolha = 'sincronizar';
+  await guardarEscolhaFechar();
   dlg.querySelectorAll('button').forEach(b => { b.disabled = true; });
   const barra = $('#fecharBarra');
   barra.hidden = false; barra.removeAttribute('value');          // sem valor = barra "andando" (conectando)
@@ -706,7 +725,11 @@ function ligarFechar() {
   if (!dlg || fecharLigado) return;
   fecharLigado = true;
   $('#btnFecharSync').addEventListener('click', sincronizarEFechar);
-  $('#btnFecharSem').addEventListener('click', () => paraPrograma({ tipo: 'podeFechar' }));
+  $('#btnFecharSem').addEventListener('click', async () => {
+    const cx = $('#fecharLembrar'); if (cx) cx.dataset.escolha = 'fechar';
+    await guardarEscolhaFechar();
+    paraPrograma({ tipo: 'podeFechar' });
+  });
   const cancelar = () => { if (dlg.open) dlg.close(); paraPrograma({ tipo: 'cancelarFechar' }); };
   $('#btnFecharCancelar').addEventListener('click', cancelar);
   dlg.addEventListener('cancel', e => { e.preventDefault(); if (!$('#btnFecharCancelar').disabled) cancelar(); });   // Esc
@@ -752,6 +775,12 @@ function ligarSincronia() {
   $('#estadoSync').addEventListener('click', () => abrirAjustes('sync'));
   $('#syncModo').value = S.config.syncModo || '';
   $('#syncPasta').value = S.config.syncPasta || '';
+  // (MAT-0030) Ao fechar o programa: perguntar / sempre sincronizar / sempre fechar sem sincronizar
+  const aoFechar = $('#syncAoFechar');
+  if (aoFechar) {
+    aoFechar.value = S.config.syncAoFechar || '';
+    aoFechar.addEventListener('change', e => { S.config.syncAoFechar = e.target.value; salvarConfig(); });
+  }
   renderSync();
   if (S.config.syncModo === 'google') atualizarStatusGoogle();
 }

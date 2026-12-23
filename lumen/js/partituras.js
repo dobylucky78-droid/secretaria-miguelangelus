@@ -677,6 +677,9 @@ function ligarPartituras() {
 
   // 🎼 Partituras do folheto (o PDF do domingo inteiro)
   $('#btnPartFolheto').addEventListener('click', abrirPartiturasFolheto);
+  // (MAT-0028) atalho na aba Cantos: precisa de um roteiro aberto (as músicas vão para os cantos dele)
+  $('#btnPartFolhetoCantos')?.addEventListener('click', () => S.roteiro ? abrirPartiturasFolheto()
+    : alert('Abra primeiro o roteiro da Missa (aba Roteiros): as partituras são ligadas aos cantos dele.'));
   $('#btnPartFolArq').addEventListener('click', () => $('#arqPartFolheto').click());
   const abrirArq = async a => {
     try { await abrirPdfPartituras(new Uint8Array(await a.arrayBuffer()), a.name.replace(/\.pdf$/i, '')); }

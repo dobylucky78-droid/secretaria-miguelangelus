@@ -18,7 +18,13 @@
   /* Terço (1.6.15): imagens nos cantos de baixo (no lugar das da comunidade) — o texto desvia delas como das outras */
   #terco-ie { bottom: 1.5vh; left: 1.5vw; height: 34vh; max-width: 22vw; object-position: left bottom; }
   #terco-id { bottom: 1.5vh; right: 1.5vw; height: 36vh; max-width: 22vw; object-position: right bottom; }
-  body.terco #canto-ie, body.terco #canto-id { display: none !important; }
+  body.terco:not(.terco-esq) #canto-ie, body.terco:not(.terco-esq) #canto-id { display: none !important; }
+  /* (MAT-0032) desenho do terço à esquerda: sem Nossa Senhora; a imagem da direita do layout da celebração continua */
+  body.terco.terco-esq #canto-ie, body.terco.terco-esq #terco-ie { display: none !important; }
+  body.terco-esq #terco-id { right: auto; left: 1.5vw; object-position: left bottom; }
+  /* (MAT-0032) slide padrão do terço: o número grande ("3ª") e o nome da oração embaixo */
+  #texto .num-terco { display: block; font-size: 2.6em; line-height: 1; font-weight: 700; }
+  #texto .nome-terco { display: block; font-size: .8em; margin-top: .15em; opacity: .9; }
   /* (1.9.9) slides de evento e de campanha: a arte já vem pronta, sem as imagens dos cantos por cima */
   body.sem-cantos .canto { display: none !important; }
   body.terco #texto .contas { display: none; }     /* a dezena já aparece no desenho do terço */
@@ -243,6 +249,13 @@ function htmlSlide(s) {
   if (s.versos) {
     return acabamento(s.versos.map(v => (cfg.numerarVersos !== false ? `<sup>${esc(v.n)}</sup>` : '') + esc(v.t)).join(' '));
   }
+  // (MAT-0032) terço, "slide padrão": o número da conta bem grande e o nome da oração embaixo (as contas, se não houver o desenho)
+  if (s.numeroTerco) {
+    const [num, ...nome] = String(s.texto || '').split('\n');
+    const contas = s.contas ? `<span class="contas">${Array.from({ length: +s.contas.total || 0 }, (_, k) =>
+      `<span class="conta ${k + 1 < s.contas.atual ? 'feita' : k + 1 === +s.contas.atual ? 'agora' : ''}"></span>`).join('')}</span>` : '';
+    return `<span class="num-terco">${esc(num)}</span><span class="nome-terco">${esc(nome.join(' '))}</span>${contas}`;
+  }
   // A partir da linha que começa com "—" (resposta do povo), o resto do slide fica em negrito.
   // Letra de quem fala no começo da linha (P., T., L., C., D. — vem do folheto): colorida; T. = povo (negrito), as outras não.
   let povo = false;
@@ -250,7 +263,7 @@ function htmlSlide(s) {
   const linhas = esc(s.texto).split('\n').map((l, i) => {
     const num = i === 0 && s.numerado ? /^\s*(\d+)\.\s+/.exec(l) : null;     // nº da prece / estrofe do salmo
     if (num) return (cfg.mostrarRotulos === false ? '' : `<span class="quem">${num[1]}.</span> `) + l.slice(num[0].length);
-    const m = /^\s*([PTLCD])\.\s+/.exec(l);
+    const m = (s.salmista ? /^\s*([PTLCDS])\.\s+/ : /^\s*([PTLCD])\.\s+/).exec(l);   // S. = salmista (1.9.27)
     const antes = povo;
     let quem = '';
     if (m) {
@@ -281,6 +294,8 @@ const CRUZ_LATINA = '<span class="cruz latina"><svg viewBox="0 0 10 16" aria-hid
 function acabamento(html) {
   return html
     .replace(/&lt;(\/?)(b|i|u)&gt;/gi, '<$1$2>')
+    // (MAT-0055) <todos>: fala de todos no meio do texto = resposta do povo (negrito + --cor-resp, faixa da câmera inclusa)
+    .replace(/&lt;todos&gt;/gi, '<font class="resp">').replace(/&lt;\/todos&gt;/gi, '</font>')
     .replace(/&lt;(vermelho|dourado|azul|verde|roxo|branco|preto)&gt;/gi, (_, c) => `<font class="m-${c.toLowerCase()}">`)
     .replace(/&lt;\/(vermelho|dourado|azul|verde|roxo|branco|preto)&gt;/gi, '</font>')
     .replace(/&lt;(gg|g)&gt;/gi, (_, t) => `<big class="m-${t.toLowerCase()}">`).replace(/&lt;\/(gg|g)&gt;/gi, '</big>')
@@ -587,13 +602,15 @@ function aplicarFundo() {
 function desenharTerco() {
   const t = !!slide?.terco && cfg.tercoCantos !== false && !document.body.classList.contains('camera') && !GUIAS;
   document.body.classList.toggle('terco', t);
+  document.body.classList.toggle('terco-esq', t && cfg.tercoLado === 'esquerda');      // (MAT-0032)
   const e = $('terco-ie'), d = $('terco-id');
   e.classList.toggle('on', t); d.classList.toggle('on', t);
   if (!t) { e.removeAttribute('src'); d.removeAttribute('src'); return; }
   const img = /^data:image\//.test(cfg.tercoImagem || '') ? cfg.tercoImagem : 'img/nossa-senhora-terco.svg';
   if (e.getAttribute('src') !== img) e.src = img;
   const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgTerco(+slide.terco.feitas || 0, slide.terco.atual ?? -1,
-    { modelo: cfg.tercoModelo, contas: cfg.tercoContas, vez: cfg.corRotulo, linha: cfg.corTexto }));
+    { modelo: cfg.tercoModelo, contas: cfg.tercoContas, vez: cfg.corRotulo, linha: cfg.corTexto,
+      forma: { grupos: slide.terco.grupos, porGrupo: slide.terco.porGrupo, pingente: slide.terco.pingente } }));   // (1.9.26) outras formas de terço
   if (d.getAttribute('src') !== url) d.src = url;
 }
 
@@ -604,6 +621,7 @@ function desenhar() {  aplicarFundo();
   desenharAvisos();
   htmlAtual = slide && !slide.avisos ? htmlSlide(slide) : '';
   $('texto').innerHTML = htmlAtual;
+  if (slide?.rtl) $('texto').dir = 'rtl'; else $('texto').removeAttribute('dir');   // (MAT-0024) hebraico: da direita para a esquerda
   $('rodape').textContent = slide && !slide.avisos && cfg.rodape !== false ? (slide.rodape || '') : '';
   ajustar();
 }
@@ -659,12 +677,15 @@ function mostrar(s, direto) {
   clearTimeout(timer);
   const aparecer = () => { desenhar(); $('texto').style.opacity = 1; $('rodape').style.opacity = .8; $('imgSlide').style.opacity = 1; $('avisosTela').style.opacity = 1; };
   if (MINI || direto || !tempoTransicao()) return aparecer();      // direto: a prévia enquanto edita (cada letra digitada)
+  // (MAT-0044, Luciano) em Mudo ninguém vê a troca: o slide novo entra na hora, sem transição. Assim, quando o Mudo sai,
+  // o texto do slide anterior (que ainda estaria sumindo devagar) não aparece de relance
+  if (document.body.classList.contains('mudo')) return aparecer();
   // a imagem só pisca quando muda (entre slides do mesmo item ela fica parada)
   const trocaImg = (s?.img || '') !== ($('imgSlide').getAttribute('src') || '');
   $('texto').style.opacity = 0; $('rodape').style.opacity = 0; $('avisosTela').style.opacity = 0;
   if (trocaImg) $('imgSlide').style.opacity = 0;
   // some devagar, troca e aparece devagar (o tempo de cada metade vem de Ajustes → Transição)
-  timer = setTimeout(aparecer, tempoTransicao());
+  timer = setTimeout(() => { timer = 0; aparecer(); }, tempoTransicao());
 }
 
 // (1.7.6) Transição entre slides, câmera e vídeo: rápida (como era até a 1.7.5), suave (padrão) ou lenta — ideia do Thiago
@@ -840,7 +861,11 @@ window.addEventListener('message', e => {
   if (!m || m.app !== 'lumen') return;
   if (m.tipo === 'config') aplicarConfig(m.config);
   // 🔇 Mudo: só o fundo do tema (sem texto, imagem do slide, avisos nem rodapé); os slides continuam chegando, escondidos
-  else if (m.tipo === 'mudo') document.body.classList.toggle('mudo', !!m.on);
+  else if (m.tipo === 'mudo') {
+    // (MAT-0044) saindo do Mudo no meio de uma transição: termina a troca na hora, para não mostrar o slide anterior
+    if (!m.on && timer && document.body.classList.contains('mudo')) { clearTimeout(timer); timer = 0; desenhar(); $('texto').style.opacity = 1; $('rodape').style.opacity = .8; $('imgSlide').style.opacity = 1; $('avisosTela').style.opacity = 1; }
+    document.body.classList.toggle('mudo', !!m.on);
+  }
   else if (m.tipo === 'layout') {
     // imagens nos cantos (brasão, logo, padroeiro…); tam = % da altura da tela
     for (const c of ['se', 'sd', 'ie', 'id']) {

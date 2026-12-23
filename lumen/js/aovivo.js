@@ -49,7 +49,7 @@ function estadoAoVivo(fim = false) {
   if (!s.secao && (!campo || !c[campo])) return { ...base, slide: null };
   if (s.avisos) return { ...base, slide: { texto: [s.avisos.titulo, ...s.avisos.itens].join('\n'), rodape: '' } };
   return { ...base, slide: { texto: s.texto || '', versos: s.versos ? s.versos.map(v => ({ n: v.n, t: v.t })) : null, refrao: !!s.refrao,
-    numerado: !!s.numerado, rodape: s.rodape || '' } };
+    numerado: !!s.numerado, salmista: !!s.salmista, rodape: s.rodape || '' } };
 }
 
 // chamada sempre que algo vai para o telão; junta chamadas seguidas e só manda quando muda

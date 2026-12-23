@@ -221,6 +221,7 @@ const HTML_CAL_PASTORAL = `
     </div>
     <div data-cp-painel="pastorais" hidden>
       <label class="pequeno esc-chk"><input type="checkbox" id="ptAgAberta"> Qualquer pessoa com o link pode <b>ver</b> o calendário sem entrar (só ver: sem mudar nada e sem os nomes de quem lançou). A escala nunca abre sem entrar.</label>
+      <p class="pequeno sutil">⛪ <b>Site da paróquia (Clara Press):</b> com a nuvem ligada, a Secretaria manda de hora em hora o nome de cada pastoral e, se o calendário puder ser visto sem entrar, os eventos <b>aprovados</b> dos próximos 6 meses (título, dia, hora e local; sem descrição, sem reuniões internas e sem nome de ninguém). Também vai o texto que cada coordenação escreve no portal (🌐 Página no site), sem o nome de quem escreveu; a Pascom confere no Press antes de ir ao ar.</p>
       <div class="linha">
         <label class="campo" style="flex:2">Pastorais e movimentos (um por linha; a “Paróquia (secretaria)” já vem sempre)
           <textarea id="ptPastorais" rows="8" spellcheck="false" placeholder="Catequese&#10;ECC&#10;Pastoral do Batismo"></textarea></label>
@@ -896,6 +897,7 @@ async function carregarCalPastoral() {
   } catch (e) { CP.dados = null; if (lista) lista.innerHTML = `<p class="pequeno">⚠ ${esc(e.message)}</p>`; return; }
   renderCalPastoral();
   atualizarAvisosCP().catch(e => console.warn('avisos do calendário', e));
+  publicarPastoraisSiteCP().catch(e => console.warn('pastorais no site', e));
   enviarOcupacoesCP(true);
 }
 
@@ -956,8 +958,50 @@ async function atualizarAvisosCP() {
 }
 // de hora em hora (e logo depois de abrir): lê o calendário do portal e acerta os avisos, mesmo sem abrir o card
 async function lerAvisosCP() {
-  if (!Esc.portal?.url || !Esc.portal?.chave || !cfgAvisosCP().ligado || $('#dlgCalPastoral')?.open) return;
-  try { CP.dados = await chamarPortal('agendaLer'); await atualizarAvisosCP(); } catch (_) { /* sem internet: fica como está */ }
+  if (!Esc.portal?.url || !Esc.portal?.chave || $('#dlgCalPastoral')?.open) return;
+  if (!cfgAvisosCP().ligado && !nuvemSiteCP()) return;
+  try { CP.dados = await chamarPortal('agendaLer'); if (cfgAvisosCP().ligado) await atualizarAvisosCP(); } catch (_) { /* sem internet: fica como está */ }
+  publicarPastoraisSiteCP().catch(e => console.warn('pastorais no site', e));
+}
+// (Secretaria, 23/12/2026) ⛪ pastorais no site da paróquia (Clara Press): de hora em hora, junto com a leitura do calendário,
+// a Secretaria deixa na nuvem da paróquia "site/pastorais.json" só com o que já é público: o nome de cada pastoral e, se a
+// agenda do portal estiver aberta, os eventos APROVADOS dela nos próximos 6 meses (título, dia, hora e local; sem descrição,
+// sem reuniões internas, sem os 👥 de grupo, sem nome de ninguém). Só grava quando muda.
+const nuvemSiteCP = () => typeof SECRETARIA !== 'undefined' && SECRETARIA && typeof ligadaSync === 'function' && ligadaSync();   // só a Secretaria
+function pastoraisSiteCP(d) {
+  const hoje = hojeIso(), ate = new Date(); ate.setMonth(ate.getMonth() + 6);
+  const limite = isoData(ate), aberta = Esc.portal?.agendaAberta !== false;
+  const pastorais = (d.pastorais || []).filter(p => p?.id && p.id !== 'paroquia' && p.nome)
+    .map(p => ({ id: String(p.id).slice(0, 40), nome: String(p.nome).slice(0, 80) }));
+  const ids = new Set(pastorais.map(p => p.id));
+  const eventos = !aberta ? [] : (d.eventos || [])
+    .filter(e => e && !e.situacao && e.origem !== 'reu' && e.origem !== 'sec' && e.nivel !== 'grupo' && ids.has(e.pastoral) && e.ini && e.ini <= limite && (e.fim || e.ini) >= hoje)
+    .sort((a, b) => (a.ini + (a.hora || '')).localeCompare(b.ini + (b.hora || '')))
+    .slice(0, 400)
+    .map(e => ({ pastoral: e.pastoral, titulo: String(e.titulo || '').slice(0, 120), ini: e.ini, fim: e.fim && e.fim !== e.ini ? e.fim : '', hora: e.hora || '', local: String(e.local || '').slice(0, 120) }));
+  return { pastorais, agendaAberta: aberta, eventos };
+}
+async function publicarPastoraisSiteCP() {
+  if (!nuvemSiteCP() || !CP.dados?.pastorais) return false;
+  const conteudo = pastoraisSiteCP(CP.dados);
+  // (portal 0.7.0) 🌐 o texto que cada coordenação escreveu no portal (sem o nome de quem escreveu): a Pascom aprova no Press
+  // (a versão do portal só é lida quando se abre a aba 🌐; num portal antigo a ação não existe e fica sem os textos)
+  if (Portal.versao === undefined || versaoAoMenos(Portal.versao, '0.7.0')) {
+    try {
+      const r = await chamarPortal('paginasLer'), ids = new Set(conteudo.pastorais.map(p => p.id)), pg = {};
+      for (const [pid, x] of Object.entries(r.paginas || {})) if (ids.has(pid) && x)
+        pg[pid] = { icone: String(x.icone || '').slice(0, 8), sobre: String(x.sobre || '').slice(0, 3000), encontros: String(x.encontros || '').slice(0, 800),
+          participar: String(x.participar || '').slice(0, 1500), contato: String(x.contato || '').slice(0, 400), em: String(x.em || '').slice(0, 40) };
+      conteudo.paginas = pg;
+    } catch (e) { console.warn('páginas das pastorais', e); }
+  }
+  const texto = JSON.stringify(conteudo);
+  let marca = 0; for (let i = 0; i < texto.length; i++) marca = (marca * 31 + texto.charCodeAt(i)) | 0;
+  const chave = 'pastoraisSite:' + hojeIso() + ':' + marca;           // muda de dia → regrava (os eventos passados saem)
+  if (localStorage.getItem('sec.pastoraisSite') === chave) return false;
+  await arqApp('gravarVarios', { itens: [{ caminho: 'site/pastorais.json', texto: JSON.stringify({ gerado: new Date().toISOString(), ...conteudo }, null, 1) }] });
+  localStorage.setItem('sec.pastoraisSite', chave);
+  return true;
 }
 async function mudarAvisosCfgCP(mudar) {
   try { await gravarCfgPortal({ avisosCal: { ...cfgAvisosCP(), ...mudar } }); }

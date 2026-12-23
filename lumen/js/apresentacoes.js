@@ -32,15 +32,35 @@ function salvarApresentacao(ap, jaAgora = false) {
   timerSalvarAp = setTimeout(f, 400);
 }
 
-async function novaApresentacao() {
+// noItem: item do roteiro que passa a usar a apresentação nova (botão "＋ Nova" no cabeçalho / item ▶ Apresentação)
+async function novaApresentacao(noItem) {
   const nome = prompt('Nome da apresentação:', 'Nova apresentação');
-  if (nome === null) return;
+  if (nome === null) return null;
   const ap = { id: uid(), tipo: 'apresentacao', nome: nome.trim() || 'Nova apresentação', slides: [novoSlideAp()], criado: Date.now() };
   Midia.lista.push(ap);
   await salvarApresentacao(ap, true);
-  abrirItem({ tipo: 'midia', midiaId: ap.id, loop: false });
+  if (noItem?.tipo === 'midia') {
+    noItem.midiaId = ap.id;
+    if (S.atual?.item === noItem && S.atual.rIdx >= 0) { S.atual.slides = gerarSlides(noItem); salvarRoteiro(); renderRoteiroLista(); }
+  } else abrirItem({ tipo: 'midia', midiaId: ap.id, loop: false });
   Apres.editando = true; Apres.sel = 0;
   renderCabecalho(); renderSlides(); renderMidias();
+  return ap;
+}
+
+// (1.9.28) item "▶ Apresentação" do roteiro: entra com a apresentação mexida por último (troca no cabeçalho);
+// se ainda não há nenhuma, cria uma nova e abre para editar
+async function adicionarApresentacaoAoRoteiro() {
+  if (!S.roteiro) return;
+  const aps = Midia.lista.filter(m => m.tipo === 'apresentacao').sort((a, b) => (b.atualizado || b.criado || 0) - (a.atualizado || a.criado || 0));
+  const it = { id: uid(), tipo: 'midia', midiaId: aps[0]?.id || '', loop: false };
+  if (!aps.length) {
+    const ap = await novaApresentacao(it);
+    if (!ap) return;
+  }
+  Apres.editando = !aps.length; Apres.sel = Apres.editando ? 0 : -1;
+  abrirItem(it, adicionarAoRoteiro(it));
+  if (aps.length > 1) toast('▶ Apresentação: entrou a usada por último. Para trocar, escolha outra no cabeçalho (ou ＋ Nova).');
 }
 
 // Depois de mudar a apresentação: slides, cabeçalho e listas em dia
@@ -61,10 +81,20 @@ function htmlCabApresentacao(it, noRoteiro, btnAdd) {
   let h = `<div class="cab-linha"><span class="tag t-apres">Apresentação</span>
       ${ed ? `<input data-ap="nome" value="${esc(ap.nome)}" placeholder="Nome da apresentação">` : `<h2>${esc(ap.nome)}</h2>`}
       <span class="sutil">${ap.slides.length} slide(s)</span>
-      ${noRoteiro ? `<select data-campo="midiaId" class="estreito" title="Trocar a mídia deste item">${opcoesMidias(it.midiaId)}</select>` : ''}
+      ${noRoteiro ? `<select data-campo="midiaId" class="estreito" title="Trocar a mídia deste item">${opcoesMidias(it.midiaId)}</select>
+        <button data-cmd="apNovaAqui" title="Criar uma apresentação nova e usar neste item">＋ Nova</button>` : ''}
       <span class="espaco"></span>
       <button data-cmd="apEditar" class="${ed ? 'ligado' : ''}" title="No modo edição, clicar num slide abre ele para editar (não projeta)">✎ ${ed ? 'Editando' : 'Editar'}</button>
       ${btnAdd}</div>`;
+  // (1.9.28) ▶ Passar sozinho: mesmo motor do "Apresentar eventos" (eventos.js); fica guardado na apresentação
+  const g = ap.auto && typeof grupoLoop === 'function' && it ? grupoLoop(it) : [];
+  h += `<div class="cab-linha">
+      <label class="check" title="Ligado: ao projetar um slide, os seguintes passam sozinhos no tempo escolhido. Para parar, projete outra coisa ou use Limpar."><input type="checkbox" data-ap="auto" ${ap.auto ? 'checked' : ''}> <b>▶ Passar sozinho</b></label>
+      ${ap.auto ? `<label class="check" title="Quanto tempo cada slide fica no telão antes de passar para o próximo">Cada slide
+        <input type="number" data-ap="segundos" min="3" max="600" step="1" value="${segundosShow(it)}" style="width:70px"> s</label>
+      <label class="check" title="Marcado: depois do último slide, volta para o primeiro (fica rodando). Desmarcado: para no último."><input type="checkbox" data-ap="repetir" ${ap.repetir ? 'checked' : ''}> ↻ Recomeçar do início ao terminar</label>` : ''}
+      ${g.length ? `<span class="sutil pequeno" title="Itens seguidos marcados para repetir passam um depois do outro e o conjunto recomeça">🔁 Repete em grupo: ${g.map(nomeItemGrupo).map(esc).join(' → ')} → (volta)</span>` : ''}
+      <span class="espaco"></span><span id="showStatus" class="sutil pequeno"></span></div>`;
   if (!ed) return h;
   h += `<div class="cab-linha">
       <button data-cmd="apNovo">＋ Slide</button>
@@ -161,6 +191,7 @@ async function comandoApresentacao(cmd) {
       aposMudarAp(ap);
       setTimeout(() => $('#itemCab textarea[data-ap="texto"]')?.focus(), 0);
       return;
+    case 'apNovaAqui': return novaApresentacao(S.atual.item);
     case 'apImagens': return $('#arqApImagens').click();
     case 'apPdf': return $('#arqApPdf').click();
     case 'apImg': return $('#arqApImagem').click();
@@ -203,6 +234,16 @@ function ligarApresentacoes() {
     const ap = apresDe(S.atual?.item);
     if (!campo || !ap) return;
     if (campo === 'nome') { ap.nome = e.target.value; salvarApresentacao(ap); renderMidias(); renderRoteiroLista(); return; }
+    // (1.9.28) passar sozinho: vale em todos os roteiros que usam esta apresentação
+    if (campo === 'auto' || campo === 'repetir') {
+      ap[campo] = e.target.checked;
+      if (campo === 'auto' && ap.auto && ap.segundos == null) { ap.segundos = 10; ap.repetir = true; }
+      if (campo === 'auto' && !ap.auto && typeof encerrarShow === 'function' && Show.item === S.atual.item) encerrarShow();
+      salvarApresentacao(ap); renderCabecalho(); renderRoteiroLista();
+      if (campo === 'auto' && ap.auto && S.live.item === S.atual.item && S.live.idx >= 0) aoProjetarShow();   // já está no telão: começa a contar
+      return;
+    }
+    if (campo === 'segundos') { if (e.target.value !== '') { ap.segundos = segundosShow({ segundos: e.target.value }); salvarApresentacao(ap); renderRoteiroLista(); } return; }
     const sl = ap.slides[Apres.sel];
     if (!sl) return;
     sl[campo] = campo === 'escurecer' ? +e.target.value : e.target.value;

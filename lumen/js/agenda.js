@@ -118,7 +118,7 @@ function ocorrencias(d) {
     const chave = `${iso}|${r.id}`, ex = Agenda.dados.excecoes[chave] || {};
     const descricao = ex.descricao || r.descricao || '';
     const localId = ex.localId || r.localId || localPorTexto(descricao);
-    out.push({ chave, iso, regraId: r.id, tipo: r.tipo, hora: ex.hora || r.hora, localId, descricao,
+    out.push({ chave, iso, regraId: r.id, tipo: r.tipo, hora: ex.hora || r.hora, localId, descricao, tercoVersao: r.tercoVersao || '',
       texto: textoCelebracao(r.tipo, descricao, localId), cancelada: !!ex.cancelada,
       alterada: !!(ex.hora || ex.descricao || ex.localId !== undefined) });
   }
@@ -272,11 +272,24 @@ const classeTipo = t => ({ 'Missa': 'missa', 'Crisma': 'missa', 'Primeira Eucari
 function atualizarDicaDescricao() {
   const auto = textoCelebracao($('#agTipo').value, '', $('#agLocal').value);
   $('#agDescricao').placeholder = $('#agLocal').value ? `Automático: ${auto}` : 'Ex.: Missa Matriz';
+  atualizarVersaoTercoAgenda();
+}
+
+// (MAT-0035) Terço na Agenda: a versão com que o roteiro já nasce (ex.: Terço dos Homens toda sexta)
+function atualizarVersaoTercoAgenda(valor) {
+  const lbl = $('#agTercoVersaoLbl'), sel = $('#agTercoVersao');
+  if (!lbl || !sel) return;
+  lbl.hidden = $('#agTipo').value !== 'Terço';
+  const atual = valor ?? sel.value;
+  const lista = typeof TercoVersoes !== 'undefined' ? TercoVersoes.lista.slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')) : [];
+  sel.innerHTML = '<option value="">Tradicional</option>' + lista.map(v => `<option value="${v.id}">${esc(v.nome)}</option>`).join('');
+  sel.value = lista.some(v => v.id === atual) ? atual : '';
 }
 
 function limparFormRegra() {
   Agenda.editandoRegra = null;
   $('#agDescricao').value = '';
+  if ($('#agTercoVersao')) $('#agTercoVersao').value = '';
   $('#btnAgAdicionar').textContent = 'Adicionar';
   $('#btnAgCancelarEdicao').hidden = true;
   renderCelebracoes();
@@ -286,7 +299,8 @@ function salvarRegraDoForm() {
   const descricao = $('#agDescricao').value.trim(), localId = $('#agLocal').value;
   if (!descricao && !localId) { toast('Escolha o local ou escreva a descrição.'); $('#agLocal').focus(); return; }
   const r = { dia: +$('#agDia').value, semana: $('#agSemana').value, hora: $('#agHora').value || '19:00',
-    tipo: $('#agTipo').value, localId, descricao, ativa: true };
+    tipo: $('#agTipo').value, localId, descricao, ativa: true,
+    tercoVersao: $('#agTipo').value === 'Terço' ? ($('#agTercoVersao')?.value || '') : '' };
   if (Agenda.editandoRegra) Object.assign(Agenda.dados.regras.find(x => x.id === Agenda.editandoRegra), r);
   else Agenda.dados.regras.push({ id: uid(), ...r });
   salvarAgenda();
@@ -433,12 +447,21 @@ function roteirosRepetidos() {
   });
 }
 
-// Fica o mais trabalhado de cada celebração; as cópias são apagadas aqui e na nuvem (senão voltavam)
-async function juntarRoteirosRepetidos(grupos = roteirosRepetidos()) {
+// Fica o escolhido de cada celebração. As outras cópias: (1.9.27, MAT-0011) de fábrica viram roteiros avulsos
+// "(cópia)", soltos da celebração — nada se perde; ou, se a pessoa escolher, são apagadas aqui e na nuvem (senão voltavam)
+async function juntarRoteirosRepetidos(grupos = roteirosRepetidos(), apagar = true) {
   let n = 0;
   for (const { fica, saem } of grupos) {
     Agenda.dados.vinculos[fica.celebracao] = fica.id;
     for (const r of saem) {
+      if (!apagar) {
+        delete r.celebracao;
+        if (!/\(cópia\)$/.test(r.nome || '')) r.nome = (r.nome || 'Roteiro') + ' (cópia)';
+        r.atualizado = Date.now();
+        await DB.salvar('roteiros', r);
+        n++;
+        continue;
+      }
       await DB.remover('roteiros', r.id);
       if (typeof Sync !== 'undefined' && typeof ligadaSync === 'function' && ligadaSync() &&
           !Sync.estado.removidos.some(x => x.store === 'roteiros' && x.id === r.id)) {
@@ -450,7 +473,7 @@ async function juntarRoteirosRepetidos(grupos = roteirosRepetidos()) {
     }
   }
   if (!n) return 0;
-  const sair = new Set(grupos.flatMap(g => g.saem));
+  const sair = new Set(apagar ? grupos.flatMap(g => g.saem) : []);
   S.roteiros = S.roteiros.filter(r => !sair.has(r));
   if (typeof salvarEstadoSync === 'function') salvarEstadoSync();
   salvarAgenda();
@@ -458,21 +481,78 @@ async function juntarRoteirosRepetidos(grupos = roteirosRepetidos()) {
   return n;
 }
 
-// Mostra os repetidos e pergunta antes de apagar (roteiro é trabalho de alguém)
+// (1.9.27, MAT-0011) Diferenças entre duas cópias do mesmo roteiro, em palavras: itens a mais / a menos e textos mudados
+// (cada item vira "Momento: título"; espaços e ids não contam)
+function diferencasRoteiros(base, outro) {
+  const chave = it => { try { const r = resumoItem(it); return `${r.rot}: ${r.tit}`; } catch { return it.tipo; } };
+  const miolo = it => { const { id, ...resto } = it; return JSON.stringify(resto).replace(/\s+/g, ' '); };
+  const contar = itens => { const m = new Map(); for (const it of itens || []) { const k = chave(it); (m.get(k) || m.set(k, []).get(k)).push(it); } return m; };
+  const A = contar(base.itens), B = contar(outro.itens);
+  const dif = [];
+  for (const [k, l] of B) { const n = l.length - (A.get(k)?.length || 0); for (let i = 0; i < n; i++) dif.push({ tipo: 'mais', txt: '+ ' + k }); }
+  for (const [k, l] of A) { const n = l.length - (B.get(k)?.length || 0); for (let i = 0; i < n; i++) dif.push({ tipo: 'menos', txt: '− ' + k }); }
+  for (const [k, l] of B) {
+    const a = A.get(k); if (!a) continue;
+    const mudou = l.slice(0, a.length).filter((it, i) => miolo(it) !== miolo(a[i])).length;
+    if (mudou) dif.push({ tipo: 'mudou', txt: `✎ ${k}: texto ou ajuste diferente` });
+  }
+  if (!dif.length && (base.itens || []).map(chave).join('|') !== (outro.itens || []).map(chave).join('|')) dif.push({ tipo: 'mudou', txt: '↕ mesmos itens, em outra ordem' });
+  return dif;
+}
+
+// Mostra os repetidos numa janela: cada cópia com quando foi mexida, cantos/itens e as diferenças; a pessoa marca qual fica
 let avisouRepetidos = false;
 async function oferecerJuntarRoteiros(pedido) {
   const grupos = roteirosRepetidos();
   if (!grupos.length) { if (pedido) toast('Nenhum roteiro repetido.'); return; }
-  if (!pedido && avisouRepetidos) return;      // já disse "não" nesta sessão: só pelo menu
-  const resumo = r => `${(r.itens || []).filter(i => i.tipo === 'canto' && i.cantoId).length} cantos, ${(r.itens || []).length} itens`;
-  const linhas = grupos.slice(0, 12).map(g => `• ${g.fica.nome}\n   fica: ${resumo(g.fica)} · sai(em): ${g.saem.map(resumo).join(' / ')}`);
-  const nSaem = grupos.reduce((s, g) => s + g.saem.length, 0);
-  if (!confirm(`Há ${grupos.length} celebração(ões) com mais de um roteiro (cópias criadas em outro computador).\n\n` +
-    linhas.join('\n') + (grupos.length > 12 ? `\n… e mais ${grupos.length - 12}` : '') +
-    `\n\nJuntar? Fica o roteiro com mais cantos escolhidos de cada uma; ${nSaem} cópia(s) serão apagadas aqui e na nuvem.\n` +
-    '(Também em Ferramentas → Juntar roteiros repetidos.)')) { avisouRepetidos = true; return; }
-  const n = await juntarRoteirosRepetidos(grupos);
-  toast(`${n} roteiro(s) repetido(s) apagado(s).`);
+  if (!pedido && avisouRepetidos) return;      // já disse "depois" nesta sessão: só pelo menu
+  const dlg = $('#dlgRepetidos');
+  if (!dlg || dlg.open) return;
+  const nCantos = r => (r.itens || []).filter(i => i.tipo === 'canto' && i.cantoId).length;
+  const quando = r => r.atualizado ? new Date(r.atualizado).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'sem data';
+  const desenhar = () => {
+    $('#repLista').innerHTML = grupos.map((g, gi) => {
+      const todos = [g.fica, ...g.saem];
+      const marcado = todos.find(r => r.id === g.escolhido) || g.fica;
+      return `<div class="rep-grupo"><h3>${esc(g.fica.nome)} <span class="sutil pequeno">· ${todos.length} roteiros</span></h3>` +
+        todos.map(r => {
+          const dif = r === marcado ? [] : diferencasRoteiros(marcado, r);
+          const lis = dif.slice(0, 8).map(d => `<li class="${d.tipo}">${esc(d.txt)}</li>`).join('') + (dif.length > 8 ? `<li>… e mais ${dif.length - 8}</li>` : '');
+          return `<label class="rep-copia"><input type="radio" name="rep${gi}" value="${esc(r.id)}" ${r === marcado ? 'checked' : ''}>
+            <span class="rep-info"><b>${nCantos(r)} cantos · ${(r.itens || []).length} itens</b> · mexido por último em ${quando(r)}${r === g.fica ? '<span class="rep-sug" title="A com mais cantos escolhidos e mais trabalho">sugerida</span>' : ''}</span>
+            <button type="button" class="pequeno" data-abrir="${esc(r.id)}" title="Fecha esta janela e abre este roteiro para conferir (depois: Ferramentas → Roteiros repetidos (escolher qual fica))">👁 Abrir</button>
+            <ul class="rep-dif">${r === marcado ? '<li>é a marcada: as outras são comparadas com ela</li>' : lis || '<li>igual à marcada</li>'}</ul></label>`;
+        }).join('') + '</div>';
+    }).join('');
+  };
+  desenhar();
+  $('#repLista').onchange = e => {
+    const m = /^rep(\d+)$/.exec(e.target.name || '');
+    if (m) { grupos[+m[1]].escolhido = e.target.value; desenhar(); }
+  };
+  $('#repLista').onclick = e => {
+    const b = e.target.closest('[data-abrir]');
+    if (!b) return;
+    e.preventDefault();
+    const r = S.roteiros.find(x => x.id === b.dataset.abrir);
+    avisouRepetidos = true;
+    dlg.close('depois');
+    if (r) { trocarRoteiro(r); if (typeof mostrarAba === 'function') mostrarAba('roteiros'); }
+  };
+  dlg.returnValue = '';
+  dlg.showModal();
+  await new Promise(ok => dlg.addEventListener('close', ok, { once: true }));
+  if (dlg.returnValue !== 'aplicar') { avisouRepetidos = true; return; }
+  const apagar = dlg.querySelector('input[name="repOutras"]:checked')?.value === 'apagar';
+  const escolha = grupos.map(g => {
+    const todos = [g.fica, ...g.saem];
+    const fica = todos.find(r => r.id === g.escolhido) || g.fica;
+    return { fica, saem: todos.filter(r => r !== fica) };
+  });
+  const nSaem = escolha.reduce((s, g) => s + g.saem.length, 0);
+  if (apagar && !confirm(`Apagar ${nSaem} roteiro(s) aqui e na nuvem? Não dá para desfazer.`)) return;
+  const n = await juntarRoteirosRepetidos(escolha, apagar);
+  toast(apagar ? `${n} roteiro(s) repetido(s) apagado(s).` : `Pronto: ${n} cópia(s) guardada(s) como roteiro(s) avulso(s), com "(cópia)" no nome.`);
 }
 
 // Crisma e Primeira Eucaristia: o rito próprio entra depois da homilia (itens para preencher com o folheto ou à mão)
@@ -503,8 +583,9 @@ async function criarRoteiroDaCelebracao(o, itens) {
     // Missa: modelo dominical aos domingos, semanal nos outros dias; Terço, Ângelus e Adoração já vêm montados (terco.js);
     // outras celebrações começam vazias
     const modelo = ehMissa(o.tipo) ? (d.getDay() === 0 ? 'dominical' : 'semanal') : null;
-    r.itens = modelo ? comSequencia(d, comRitoProprio(o.tipo, Ordinario.modelos[modelo].map(x => ({ id: uid(), ...structuredClone(x) }))))
-      : o.tipo === 'Terço' ? itensDoTerco(d)
+    const base = modelo && Ordinario.modelos[modelo].map(x => ({ id: uid(), ...structuredClone(x) }));
+    r.itens = modelo ? comSequencia(d, comRitoProprio(o.tipo, kyrieCantavel(base) || base))      // (1.9.25) Kyrie rezado ou cantado
+      : o.tipo === 'Terço' ? itensDoTerco(d, o.tercoVersao || '')
       : o.tipo === 'Ângelus' ? [novoItem('angelus')]
       : o.tipo === 'Adoração' ? itensDaAdoracao()
       : [];
@@ -512,6 +593,8 @@ async function criarRoteiroDaCelebracao(o, itens) {
   if (ehMissa(o.tipo) && typeof comAvisos === 'function') r.itens = comAvisos(r.itens);   // item Avisos antes da bênção
   // (1.9.6) Missa de igreja com vídeo de boas-vindas marcado: o vídeo é o 1º item (boasvindas.js)
   if (ehMissa(o.tipo) && typeof comBoasVindas === 'function') r.itens = comBoasVindas(r.itens, o.localId);
+  // (MAT-0033) Missa da semana (sem folheto): abertura com o dia litúrgico e a data, e o Comentário inicial para escrever
+  if (!itens && ehMissa(o.tipo) && d.getDay() !== 0 && typeof prepararMissaDaSemana === 'function') { r.data = o.iso; prepararMissaDaSemana(r, d); }
   r.celebracao = o.chave;
   r.data = o.iso;
   r.hora = o.hora;
@@ -636,6 +719,7 @@ function ligarAgenda() {
       Agenda.editandoRegra = r.id;
       $('#agDia').value = r.dia; $('#agSemana').value = r.semana || 'todas'; $('#agHora').value = r.hora;
       $('#agTipo').value = r.tipo; $('#agLocal').value = r.localId || ''; $('#agDescricao').value = r.descricao || '';
+      atualizarVersaoTercoAgenda(r.tercoVersao || '');
       $('#btnAgAdicionar').textContent = 'Salvar alteração';
       $('#btnAgCancelarEdicao').hidden = false;
       renderCelebracoes();

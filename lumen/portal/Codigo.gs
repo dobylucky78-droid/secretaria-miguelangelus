@@ -48,7 +48,7 @@
  * LGPD: só nome e e-mail de quem acessa; nas escalas, só nomes. Funções de menores (coroinhas) vão com o 1º nome e a inicial.
  */
 
-const VERSAO_PORTAL = '0.6.0';
+const VERSAO_PORTAL = '0.7.0';
 const PASTA_PORTAL = 'MiguelAngelus Portal';
 const SESSAO_SEG = 6 * 3600;           // a sessão dura 6 horas (limite do CacheService)
 const ITERACOES = 1000;                // PBKDF2-HMAC-SHA256
@@ -265,6 +265,7 @@ const daSecretaria_ = e => e.origem === 'sec' || e.origem === 'reu';
 const podeEvento_ = (u, e) => !daSecretaria_(e) && podePastoral_(u, e.pastoral);
 // relatório do mês: só das pastorais da própria pessoa (a "paróquia" não tem relatório)
 // (0.3.0) só as marcadas para a pessoa, mesmo com "muda tudo" (a secretaria lê todos no card dela)
+const paginas_ = () => ler_('paginas.json', {}) || {};        // (0.7.0) 🌐 textos das páginas no site, por pastoral
 const relPastorais_ = u => listaPastorais_().filter(p => p.id !== PAROQUIA_.id && (u.pastorais || []).indexOf(p.id) >= 0);
 const mesOk_ = m => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(m || ''));
 const dataOk_ = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) && !isNaN(new Date(s + 'T12:00:00').getTime());
@@ -647,6 +648,26 @@ const PORTAL_ = {
     const rel = ler_('relatorios.json', {}), ps = relPastorais_(u);
     return { mes, pastorais: ps, relatorios: ps.map(p => Object.assign({ pastoral: p.id }, rel[p.id + '|' + mes] || {})) };
   },
+  // (0.7.0) 🌐 página no site: o texto público de cada pastoral da pessoa (sem lista de membros nem contato pessoal)
+  pagina(d) {
+    const u = sessao_(d), ps = relPastorais_(u), pg = paginas_();
+    return { pastorais: ps, paginas: ps.map(p => Object.assign({ pastoral: p.id }, pg[p.id] || {})) };
+  },
+  paginaSalvar(d) {
+    const u = sessao_(d), pid = String(d.pastoral || '');
+    if (!relPastorais_(u).some(p => p.id === pid)) throw falha_('Você só escreve a página das suas pastorais.');
+    const t = (v, max) => String(v == null ? '' : v).replace(/\r/g, '').trim().slice(0, max);
+    const x = { icone: texto_(d.icone, 8), sobre: t(d.sobre, 3000), encontros: t(d.encontros, 800), participar: t(d.participar, 1500), contato: texto_(d.contato, 400) };
+    if (/\(?\d{2}\)?\s*9\s?\d{4}-?\s?\d{4}/.test(x.contato) && !/pastoral|secretaria/i.test(x.contato))
+      throw falha_('O contato parece o celular de uma pessoa. No site, use só o contato da pastoral (e-mail, Instagram ou WhatsApp DELA) ou deixe vazio para "procure a secretaria".');
+    return comTrava_(() => {
+      const pg = paginas_();
+      if (!x.sobre && !x.encontros && !x.participar && !x.contato) delete pg[pid];
+      else pg[pid] = Object.assign(x, { por: u.id, porNome: u.nome, em: agora_() });
+      gravar_('paginas.json', pg);
+      return { msg: pg[pid] ? 'Texto mandado. A Pascom confere e põe no site (pode levar alguns dias).' : 'Texto apagado.' };
+    });
+  },
   relatorioSalvar(d) {
     const u = sessao_(d), mes = String(d.mes || ''), pid = String(d.pastoral || '');
     if (!mesOk_(mes)) throw falha_('Mês inválido.');
@@ -973,6 +994,13 @@ const SEC_ = {
       if (antes !== depois) { ag.eventos = evs.concat(novos.map(e => Object.assign(e, { em: agora_() }))); gravar_('agenda.json', ag); }
       return { eventos: novos.length, mudou: antes !== depois };
     });
+  },
+  // (0.7.0) 🌐 a página da pastoral no site da paróquia: a secretaria leva (só o texto, sem o nome de quem escreveu) e a
+  // Pascom aprova no Clara Press antes de ir ao ar
+  paginasLer() {
+    const pg = paginas_(), out = {};
+    Object.keys(pg).forEach(pid => { const x = pg[pid]; out[pid] = { icone: x.icone || '', sobre: x.sobre || '', encontros: x.encontros || '', participar: x.participar || '', contato: x.contato || '', em: x.em || '' }; });
+    return { paginas: out };
   },
   // 📝 relatórios dos meses de..até (AAAA-MM)
   relatoriosLer(d) {

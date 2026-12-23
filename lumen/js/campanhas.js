@@ -263,6 +263,7 @@ const HTML_CAMPANHAS = `
           <span class="espaco"></span>
           <div class="ev-qr cp-pix"><div id="cpfQr" class="cp-qr">sem QR do Pix</div><div id="cpfRecebedor" class="pix-rec" hidden></div>
             <button type="button" id="cpfQrEscolher" title="A imagem do QR code do Pix desta campanha (o banco gera: salve como imagem)">💠 QR code do Pix…</button>
+            <button type="button" id="cpfQrGerar" title="Sem a imagem do banco: o programa monta o QR com a chave Pix, o nome e a cidade">Gerar pela chave…</button>
             <button type="button" id="cpfQrTirar" hidden>Tirar o QR</button>
             <input type="file" id="cpfQrArq" accept="image/*" hidden></div>
         </div>
@@ -341,7 +342,7 @@ function atualizarFormCp() {
   $('#cpfReabrir').hidden = !c || st === 'ativa';
   // 🔒 o QR e a chave: com senha, só depois de desbloquear
   const trav = pixTravado();
-  $('#cpfQrEscolher').disabled = $('#cpfChave').disabled = trav;
+  $('#cpfQrEscolher').disabled = $('#cpfQrGerar').disabled = $('#cpfChave').disabled = trav;
   $('#cpfQrTirar').hidden = !Camp.qr || trav;
   $('#cpfCadeado').innerHTML = !Camp.senha
     ? (Camp.qr || d.chave ? '🔓 Ao salvar, você cria a senha de 4 números desta campanha: ela protege o QR e a chave Pix (ninguém troca sem a senha).' : '')
@@ -522,6 +523,17 @@ function ligarCampanhasSec() {
   $('#cpfArteEscolher').addEventListener('click', () => $('#cpfArteArq').click());
   $('#cpfArteTirar').addEventListener('click', () => { Camp.arte = ''; atualizarFormCp(); });
   $('#cpfQrEscolher').addEventListener('click', () => { if (!pixTravado()) $('#cpfQrArq').click(); });
+  // (1.9.33) QR pela chave (pixleitor.js): começa com a chave escrita e o nome/cidade do QR da paróquia
+  $('#cpfQrGerar').addEventListener('click', async () => {
+    if (pixTravado()) return;
+    const daParoquia = typeof Pix !== 'undefined' && Pix.qr ? (await recebedorDoQr(Pix.qr))?.pix || {} : {};
+    const g = await gerarQrPelaChave({ chave: $('#cpfChave').value.trim() || Camp.recebedor?.pix?.chave, nome: Camp.recebedor?.pix?.nome || daParoquia.nome, cidade: Camp.recebedor?.pix?.cidade || daParoquia.cidade });
+    if (!g || pixTravado()) return;
+    if (!await confirmarRecebedor(g.url)) return toast('QR code não usado.');
+    Camp.qr = g.url;
+    $('#cpfChave').value = g.chave;
+    atualizarFormCp();
+  });
   $('#cpfQrTirar').addEventListener('click', () => { if (!pixTravado() && confirm('Tirar o QR code do Pix desta campanha?')) { Camp.qr = ''; atualizarFormCp(); } });
   for (const [id, qr] of [['cpfArteArq', false], ['cpfQrArq', true]]) $('#' + id).addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = '';

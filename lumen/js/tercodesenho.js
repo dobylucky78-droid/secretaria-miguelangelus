@@ -92,6 +92,10 @@ function svgTerco(feitas, atual, opc = {}) {
     return `<g transform="translate(${x} ${y}) scale(${esc})"><path d="M-3 -18 h6 v8 h8 v6 h-8 v20 h-6 v-20 h-8 v-6 h8 z" fill="${cor}" stroke="${e === 'vez' ? vez : cor === 'none' ? linha : ouro}" stroke-opacity="${cor === 'none' ? .7 : 1}" stroke-width="1.6"/></g>`;
   };
 
+  // (1.9.26) outras formas de terço (Coroa de São Miguel 9×3, Sete Dores 7×7…): grupos, contas por grupo e pingente
+  const F = { grupos: +opc.forma?.grupos || 5, porGrupo: +opc.forma?.porGrupo || 10, pingente: opc.forma?.pingente == null ? 4 : +opc.forma.pingente };
+  if (F.grupos !== 5 || F.porGrupo !== 10 || F.pingente !== 4) return defs ? svgTercoForma(F, modelo, conta, cruz, fio, linha, vez, ouro, feitas, atual, defs) : svgTercoForma(F, modelo, conta, cruz, fio, linha, vez, ouro, feitas, atual, '');
+
   let h = defs;
   if (modelo === 'fileiras') {
     // abertura numa fileira em cima (cruz, Pai-Nosso, 3 Ave-Marias); embaixo, cada dezena com o seu Pai-Nosso
@@ -116,5 +120,38 @@ function svgTerco(feitas, atual, opc = {}) {
     ? `<path d="M100 154 l9 11 l-9 11 l-9 -11 z" fill="${med ? ouro : 'none'}" stroke="${med ? ouro : linha}" stroke-opacity=".8" stroke-width="1.6"/>`
     : `<ellipse cx="100" cy="164" rx="8" ry="10" fill="${med ? ouro : 'none'}" stroke="${med ? ouro : linha}" stroke-opacity=".8" stroke-width="1.6"/>`;
   out.forEach(([x, y], j) => { h += conta(6 + j, x, y, (j + 1) % 11 === 0 ? gr : sm); });   // 16, 27, 38, 49: Pai-Nosso entre as dezenas
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300" viewBox="0 0 200 300">${h}</svg>`;
+}
+
+// (1.9.26) Desenho genérico: contas na ordem 0 cruz · 1..P pingente · P+1 o 1º "Pai-Nosso" (conta maior) · depois cada grupo
+// com as suas contas menores e a conta maior do grupo seguinte. Com muitas contas, elas ficam menores para caber.
+function svgTercoForma(F, modelo, conta, cruz, fio, linha, vez, ouro, feitas, atual, defs) {
+  const P = F.pingente, C = F.porGrupo, G = F.grupos;
+  const pn = n => P + 1 + (C + 1) * (n - 1);
+  let h = defs;
+  if (modelo === 'fileiras') {
+    const passoY = Math.min(48, 236 / G), passoX = Math.min(13.5, 132 / C), r = Math.min(4.6, passoX * .38), R = Math.min(7, r * 1.6);
+    h += `<line x1="34" y1="30" x2="${34 + 20 + 14 * P}" y2="30" ${fio}/>` + cruz(34, 32, .8);
+    for (let k = 1; k <= P; k++) h += conta(k, 48 + 14 * k, 30, k === 1 ? 7 : 4.6);
+    for (let n = 1; n <= G; n++) {
+      const y = 30 + passoY * n + 10, b = pn(n), daVez = atual >= b && atual <= b + C;
+      h += `<text x="14" y="${(y + 4).toFixed(1)}" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="${Math.min(13, passoY * .5).toFixed(1)}" font-weight="${daVez ? 700 : 400}" fill="${daVez ? vez : linha}" fill-opacity="${daVez ? 1 : .7}">${n}</text>`;
+      h += `<line x1="34" y1="${y.toFixed(1)}" x2="${(54 + passoX * (C - 1)).toFixed(1)}" y2="${y.toFixed(1)}" ${fio}/>` + conta(b, 34, y, R);
+      for (let k = 1; k <= C; k++) h += conta(b + k, 54 + passoX * (k - 1), y, r);
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300" viewBox="0 0 200 300">${h}</svg>`;
+  }
+  const lugares = G * (C + 1) - 1, s = Math.min(1, 54 / lugares);
+  const sm = 4.6 * Math.max(.62, s), gr = 7 * Math.max(.72, s);
+  const { out, caminho } = pontosLaco(LACOS_TERCO[modelo] || LACOS_TERCO.redondo, lugares, 1.5);
+  h += `<path d="${caminho}" ${fio}/><line x1="100" y1="164" x2="100" y2="262" ${fio}/>`;
+  h += cruz(100, 276);
+  for (let k = 1; k <= P; k++) h += conta(k, 100, 240 - (k - 1) * (48 / Math.max(P, 1)), k === 1 ? 7 : 4.6);
+  h += conta(P + 1, 100, 184, 7);                                   // a conta maior do 1º grupo, perto da medalha
+  const med = feitas >= P + 2;
+  h += modelo === 'coracao'
+    ? `<path d="M100 154 l9 11 l-9 11 l-9 -11 z" fill="${med ? ouro : 'none'}" stroke="${med ? ouro : linha}" stroke-opacity=".8" stroke-width="1.6"/>`
+    : `<ellipse cx="100" cy="164" rx="8" ry="10" fill="${med ? ouro : 'none'}" stroke="${med ? ouro : linha}" stroke-opacity=".8" stroke-width="1.6"/>`;
+  out.forEach(([x, y], j) => { h += conta(P + 2 + j, x, y, (j + 1) % (C + 1) === 0 ? gr : sm); });
   return `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300" viewBox="0 0 200 300">${h}</svg>`;
 }

@@ -92,6 +92,14 @@ function arrumarEucaristia15() {
     for (const id of alvo) if (!temTexto(id) && temTexto(x.id)) Euc.dados.textos[id] = { ...Euc.dados.textos[x.id] };
     x.duplica = alvo[0]; mudou = true;
   }
+  // (1.9.28) prefácio que um folheto guardou com o texto de OUTRO prefácio (até a 1.9.27 o "Advento I" com subtítulo caía no
+  // "Advento I-A"): o texto repetido sai; o certo volta a ser guardado no próximo folheto que trouxer esse prefácio
+  const ehPref = id => !!prefDe(id) && !oeDe(id);
+  for (const [id, t] of Object.entries(Euc.dados.textos)) {
+    if (t?.origem !== 'folheto' || !ehPref(id)) continue;
+    const igual = Object.entries(Euc.dados.textos).find(([id2, t2]) => id2 !== id && ehPref(id2) && t2?.texto === t.texto && (t2.origem !== 'folheto' || (t2.data || '') < (t.data || '')));
+    if (igual) { delete Euc.dados.textos[id]; mudou = true; }
+  }
   return mudou;
 }
 
@@ -499,7 +507,9 @@ function validarTrocaEuc(it, campo, valor) {
 
 // ---------- Captura automática pelos folhetos ----------
 
-const normEuc = s => semAcento(s || '').replace(/\([^)]*\)/g, ' ').replace(/\bprefacio\b/g, ' ')
+// (1.9.28) "Advento I-A" / "Advento I A: Cristo…" viram "advento ia": o "a" do fim não é artigo (antes "I-A" virava "I")
+const normEuc = s => semAcento(s || '').replace(/\b([ivx]+)(?:-a\b|\s+a(?=\s*(?:$|[:,;.–—]|\s-\s)))/g, '$1a')
+  .replace(/\([^)]*\)/g, ' ').replace(/\bprefacio\b/g, ' ')
   .replace(/\b(dos|das|do|da|de|o|a|os|as|e|para|sobre)\b/g, ' ').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 
 // Prefácios de festas reconhecidos pelo tema ("A glória da Assunção de Maria" → Assunção)
@@ -663,7 +673,7 @@ function linhaEuc(item, tipo, sel, chk = null) {
     <span class="tit">${esc(item.nome)}</span>
     ${mi.pag ? `<span class="tag euc-pag" title="Página no ${esc(edicaoMissal())}">p. ${esc(mi.pag)}</span>` : ''}
     ${hoje ? `<span class="tag euc-tag-${hoje.nivel}">${hoje.nivel === 'bloq' ? '⛔ não hoje' : '⚠ confira'}</span>` : ''}
-    ${regra ? `<span class="tag">${regra}</span>` : ''}
+    ${regra && hoje?.nivel !== 'bloq' ? `<span class="tag">${regra}</span>` : ''}
     <button data-euc-editar="${item.id}" title="${tem ? 'Ver / editar o texto' : 'Colar o texto'}">✎</button>
   </div>`;
 }
@@ -676,7 +686,7 @@ function renderEucaristia() {
   // dia rígido (domingo de tempo forte, solenidade…): com oração de prefácio à escolha, só aparecem os prefácios do dia
   const todos = prefaciosPermitidos(oe);
   const permitidos = regra.modo === 'rigido' && oe.pref === 'livre' && regra.prefs.length
-    ? todos.filter(p => regra.prefs.includes(p.id) || p.extra) : todos;
+    ? todos.filter(p => regra.prefs.includes(p.id)) : todos;   // (1.9.33, print de 20/11) extras dos folhetos não entram no dia rígido
   if (Euc.sel.pref && !permitidos.some(p => p.id === Euc.sel.pref)) Euc.sel.pref = null;
   if (!Euc.sel.pref) Euc.sel.pref = prefacioDoDia(oe, regra);
   const termo = semAcento(Euc.filtro);
@@ -1037,7 +1047,7 @@ function ligarEucaristia() {
     const a = e.target.files[0];
     e.target.value = '';
     if (!a) return;
-    try { await importarTextosEuc(JSON.parse(await lerTexto(a))); }
+    try { await importarTextosEuc(await lerJson(a)); }
     catch (err) { alert('Não foi possível importar:\n' + err.message); }
   });
   $('#arqFolhetosEuc').addEventListener('change', async e => {

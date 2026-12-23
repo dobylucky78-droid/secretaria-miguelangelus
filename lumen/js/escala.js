@@ -112,6 +112,7 @@ const HTML_ESCALA = `
         <label class="campo">Igreja <select id="escLocal"></select></label>
         <span class="espaco"></span>
         <button type="button" id="escSugerir" title="Preenche as funções de rodízio que estão vazias, dividindo por igual entre quem faz aquela função">🎲 Sugerir o rodízio</button>
+        <button type="button" id="escWhats" title="A escala do mês como texto pronto para colar no grupo de WhatsApp (só nomes, dia e hora)">💬 Texto para o WhatsApp…</button>
         <button type="button" id="escImprimir" class="primario">🖨 Imprimir a escala…</button>
       </div>
       <div class="linha esc-arq-linha">
@@ -264,6 +265,58 @@ function imprimirEscala() {
   if (av.length) corpo += `<h2>Avulsos (podem cobrir qualquer Missa)</h2><table><tbody>${av.map(([f, ps]) => `<tr><td style="width:22%"><b>${esc(f.nome)}</b></td><td>${esc(ps.map(p => p.nome).join(', '))}</td></tr>`).join('')}</tbody></table>`;
   corpo += '<p class="cinza" style="font-size:9pt;margin-top:10px">Não pode servir no seu dia? Combine a troca e avise a secretaria.</p>';
   imprimirFolhaSec(`Escalas de ${nomeMes}`, Esc.local ? nomeIgreja(Esc.local) : 'Todas as igrejas', corpo, `Escalas ${Esc.mes}${Esc.local ? ' ' + (nomeCurtoLocal(localDe(Esc.local)) || '') : ''}`, { paisagem: cols.length > 4 });
+}
+
+// (22/12) 💬 a escala como texto pronto para colar no grupo de WhatsApp (*negrito* e _itálico_ do WhatsApp).
+// Só o que vai na folha impressa: nomes, dia e hora (telefones e observações ficam na Secretaria). fid = uma função ou '' = todas.
+function textoEscalaWhats(fid) {
+  const todas = funcoesEsc(), ocs = missasDoMes(Esc.mes, Esc.local);
+  if (!ocs.length) return '';
+  const [a, m] = Esc.mes.split('-').map(Number);
+  const nomeMes = new Date(a, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  const so = todas.find(f => f.id === fid);
+  const fs = so ? [so] : todas.filter(f => ocs.some(o => nomesDe(valorCela(o, f)).length));
+  const cela = txt => txt === '—' ? '—' : explicaCela(txt) || '(falta alguém)';
+  const linhas = [`*Escala de ${nomeMes}${so ? ' — ' + so.nome : ''}*`];
+  const porIgreja = new Map();
+  for (const o of ocs) { const k = o.localId || ''; if (!porIgreja.has(k)) porIgreja.set(k, []); porIgreja.get(k).push(o); }
+  for (const [lid, lista] of porIgreja) {
+    if (porIgreja.size > 1 || Esc.local) linhas.push('', `_${lid ? nomeIgreja(lid) : lista[0].texto}_`);
+    for (const o of lista) {
+      const d = deIso(o.iso), quando = `*${DIAS[d.getDay()].slice(0, 3)} ${dataBR(o.iso).slice(0, 5)} · ${o.hora.replace(':', 'h').replace(/h00$/, 'h').replace(/^0(?=\d)/, '')}*`;
+      if (so) linhas.push(`${quando} — ${cela(valorCela(o, so))}`);
+      else linhas.push('', quando, ...fs.map(f => `${f.nome}: ${cela(valorCela(o, f))}`));
+    }
+  }
+  const av = (so ? [so] : todas).map(f => [f, Esc.pessoas.filter(p => p.avulso && p.funcoes?.includes(f.id))]).filter(([, ps]) => ps.length);
+  if (av.length) linhas.push('', '_Avulsos (podem cobrir qualquer Missa)_', ...av.map(([f, ps]) => `${so ? '' : f.nome + ': '}${[...new Set(ps.map(p => p.nome))].join(', ')}`));
+  linhas.push('', 'Não pode servir no seu dia? Combine a troca e avise a secretaria. 🙏');
+  return linhas.join('\n');
+}
+
+function abrirWhatsEscala() {
+  if (!missasDoMes(Esc.mes, Esc.local).length) return toast('Nenhuma Missa neste mês.');
+  const dlg = document.createElement('dialog');
+  dlg.className = 'dlg-sec';
+  dlg.innerHTML = `<form method="dialog" class="form">
+    <h2>💬 Escala para o WhatsApp</h2>
+    <p class="sutil pequeno">Texto pronto para colar no grupo: só os nomes, o dia e a hora (como na folha impressa). Os telefones e as observações
+      ficam na Secretaria. Confira antes de mandar: dá para mudar o texto aqui mesmo.</p>
+    <label class="campo">Para o grupo de <select data-f><option value="">Todas as funções</option>${funcoesEsc().map(f => `<option value="${esc(f.id)}">${esc(f.nome)}</option>`).join('')}</select></label>
+    <textarea data-t rows="16" style="width:100%;font-family:inherit"></textarea>
+    <div class="linha"><span class="espaco"></span><button value="fechar">Fechar</button>
+      <button type="button" class="primario" data-copiar>📋 Copiar o texto</button></div></form>`;
+  document.body.appendChild(dlg);
+  const ta = dlg.querySelector('[data-t]'), sel = dlg.querySelector('[data-f]');
+  const montar = () => { ta.value = textoEscalaWhats(sel.value); };
+  sel.addEventListener('change', montar);
+  dlg.querySelector('[data-copiar]').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(ta.value); toast('📋 Escala copiada. Agora é só colar no grupo do WhatsApp.'); }
+    catch (_) { ta.select(); document.execCommand('copy'); toast('📋 Escala copiada.'); }
+  });
+  dlg.addEventListener('close', () => dlg.remove());
+  montar();
+  dlg.showModal();
 }
 
 // ---------------------------------------------------------------- equipes e a agenda delas
@@ -514,6 +567,7 @@ function ligarEscala() {
   $('#escLocal').addEventListener('change', () => { Esc.local = $('#escLocal').value; renderEscalaMes(); });
   $('#escSugerir').addEventListener('click', sugerirRodizio);
   $('#escImprimir').addEventListener('click', imprimirEscala);
+  $('#escWhats').addEventListener('click', abrirWhatsEscala);
   $('#escpSalvar').addEventListener('click', salvarPessoaEsc);
   $('#escpCancelar').addEventListener('click', () => { limparFormPessoaEsc(); renderPessoasEsc(); });
   $('#esceSalvar').addEventListener('click', salvarEquipe);

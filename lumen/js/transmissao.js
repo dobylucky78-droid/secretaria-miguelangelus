@@ -43,7 +43,7 @@ function linhasDoSlide(s) {
     if (!l.trim()) continue;
     povo = povoDaLinha(l, povo);
     const sem = (i === 0 && s.numerado ? l.replace(/^\s*\d+\.\s+/, '') : l).replace(RX_MARCAS, '');   // sem o nº da prece/estrofe e sem as marcas de negrito/itálico
-    linhas.push(maius(sem.replace(/^\s*—\s*/, '').replace(RX_QUEM, '').trim()));   // … e sem "P."/"T."
+    linhas.push(maius(sem.replace(/^\s*—\s*/, '').replace(RX_QUEM, '').replace(s.salmista ? /^\s*S\.\s+/ : /^$/, '').trim()));   // … e sem "P."/"T." (e "S." do salmista)
     negrito.push(povo || !!s.refrao);
   }
   return { linhas, negrito };

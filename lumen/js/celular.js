@@ -17,7 +17,7 @@ function slideCelular(s) {
   if (!s) return null;
   return {
     texto: s.texto || '', versos: s.versos ? s.versos.map(v => ({ n: v.n, t: v.t })) : null,
-    refrao: !!s.refrao, numerado: !!s.numerado, img: !!s.img, rodape: s.rodape || '',
+    refrao: !!s.refrao, numerado: !!s.numerado, salmista: !!s.salmista, img: !!s.img, rodape: s.rodape || '',
   };
 }
 

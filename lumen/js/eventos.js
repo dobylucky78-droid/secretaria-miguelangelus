@@ -179,8 +179,12 @@ async function iniciarEventosMA() {
 // ======================================================================
 const Show = { timer: 0, item: null, idx: -1, fim: 0, audioItem: null, audioId: null, fade: 0 };
 // (1.9.6) o "💝 Campanhas" (campanhas.js) passa pelo mesmo motor
-const ehShow = it => !!it && (it.tipo === 'eventos' || it.tipo === 'campanhas');
-const segundosShow = it => Math.min(600, Math.max(3, Math.round(+it.segundos || 10)));
+// (1.9.28) e a Apresentação (apresentacoes.js) com "▶ Passar sozinho": a configuração fica na própria apresentação
+const apShow = it => it?.tipo === 'midia' && typeof apresDe === 'function' ? apresDe(it) : null;
+const ehShow = it => !!it && (it.tipo === 'eventos' || it.tipo === 'campanhas' || !!apShow(it)?.auto);
+const cfgShow = it => apShow(it) || it;
+const segundosShow = it => Math.min(600, Math.max(3, Math.round(+cfgShow(it).segundos || 10)));
+const repetirShow = it => !!cfgShow(it).repetir;
 
 function slidesShowEventos(item) { return eventosDoItem(item).map(slideDoEvento); }
 
@@ -257,9 +261,9 @@ function passoShow() {
   const ultimo = Show.idx + 1 >= n, depois = ultimo ? proximoDoGrupo(it) : null;
   const falta = Math.ceil((Show.fim - Date.now()) / 1000);
   if (falta > 0) return mostrarStatusShow(`▶ Passando sozinho: ${Show.idx + 1} de ${n} · ` +
-    (depois ? `depois: 🔁 ${nomeItemGrupo(depois)} em ${falta} s` : ultimo && !it.repetir ? `fim em ${falta} s` : `próximo em ${falta} s`));
+    (depois ? `depois: 🔁 ${nomeItemGrupo(depois)} em ${falta} s` : ultimo && !repetirShow(it) ? `fim em ${falta} s` : `próximo em ${falta} s`));
   if (depois) { encerrarShow(); iniciarItemDoGrupo(depois, it); return; }   // repetir em grupo: chama o item seguinte
-  if (ultimo && !it.repetir) { encerrarShow(); return mostrarStatusShow(`■ Fim: o último evento (${n} de ${n}) fica no telão.`); }
+  if (ultimo && !repetirShow(it)) { encerrarShow(); return mostrarStatusShow(`■ Fim: o último slide (${n} de ${n}) fica no telão.`); }
   const prox = ultimo ? 0 : Show.idx + 1;
   if (S.atual?.item === it) return projetar(prox);         // projetar → aoProjetarShow conta o próximo
   porNoTelao(it, slides, prox);
@@ -343,6 +347,7 @@ function podeRepetir(it) {
   if (!it) return false;
   if (it.tipo === 'eventos') return !!it.repetir && eventosDoItem(it).length > 0;
   if (it.tipo === 'campanhas') return !!it.repetir && campanhasDoItem(it).length > 0;
+  if (apShow(it)) { const ap = apShow(it); return !!ap.auto && !!ap.repetir && ap.slides.length > 0; }   // (1.9.28)
   if (it.tipo === 'midia') return !!it.loop && midiaDe(it)?.tipo === 'video';
   return false;
 }
@@ -351,7 +356,7 @@ function podeRepetir(it) {
 // entra na passagem automática com os vizinhos. Ex.: vídeo de boas-vindas fora; só eventos e campanhas em volta.
 function alternarForaDoConjunto(it) {
   if (!podeRepetir(it)) {
-    toast('🔁 Para entrar num conjunto, o item precisa estar repetindo: "Repetir" no vídeo ou ↻ nos eventos e campanhas.');
+    toast('🔁 Para entrar num conjunto, o item precisa estar repetindo: "Repetir" no vídeo ou ↻ nos eventos, campanhas e apresentações.');
     return false;
   }
   if (it.foraDoConjunto) { delete it.foraDoConjunto; toast(`🔁 "${nomeItemGrupo(it)}" voltou para o conjunto.`); }
@@ -410,6 +415,7 @@ const proximoDoGrupo = it => { const g = grupoLoop(it); return g.length ? g[(g.i
 const loopDoVideo = it => !!it?.loop && !grupoLoop(it).length;
 const nomeItemGrupo = it => it.tipo === 'eventos' ? `🎉 ${it.titulo || 'Apresentar eventos'}`
   : it.tipo === 'campanhas' ? `💝 ${it.titulo || 'Campanhas'}`
+  : apShow(it) ? `🖼 ${apShow(it).nome}`
   : (it.tipo === 'midia' ? '🎬 ' : '') + tirarMarcas(resumoItem(it).tit || resumoItem(it).rot || '');
 
 // o vídeo do grupo terminou sozinho (receberStatusMidia, midia.js)
@@ -424,7 +430,7 @@ function iniciarItemDoGrupo(it, deItem) {
   const rIdx = S.roteiro.itens.indexOf(it);
   if (rIdx < 0) return false;
   const seguir = S.atual?.item === deItem;
-  if (it.tipo === 'midia') {
+  if (it.tipo === 'midia' && !ehShow(it)) {
     const m = midiaDe(it);
     if (!m || m.faltando || (!m.blob && !m.url)) { toast(`🔁 "${nomeItemGrupo(it)}" não está neste computador: o grupo parou.`); return false; }
     if (seguir) abrirItem(it, rIdx);

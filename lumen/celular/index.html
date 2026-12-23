@@ -239,6 +239,7 @@ if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.
   .sem-gap .linha > *, .sem-gap .temas > *, .sem-gap .ptz-pos > * { margin: 3px; }
   font.m-vermelho { color: #c8102e; } font.m-dourado { color: #f2c14e; } font.m-azul { color: #5aa9ff; } font.m-verde { color: #5cc46a; }
   font.m-roxo { color: #b57cf0; } font.m-branco { color: #fff; } font.m-preto { color: #111; }
+  font.m-todos { color: #ffd166; font-weight: 700; }   /* (MAT-0055) fala de todos */
   big.m-g { font-size: 1.25em; } big.m-gg { font-size: 1.5em; } small.m-pq { font-size: .8em; }
 </style>
 </head>
@@ -387,12 +388,12 @@ if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.
 
 <script>
 // marcas de formatação do MiguelAngelus (negrito… cor, tamanho) já escapadas → HTML; ES5 (aparelhos antigos)
-var RX_MARCA = /&lt;(\/?)(b|i|u|gg|g|pq|vermelho|dourado|azul|verde|roxo|branco|preto)&gt;/gi;
-var RX_MARCA_CRUA = /<\/?(b|i|u|gg|g|pq|vermelho|dourado|azul|verde|roxo|branco|preto)>/gi;
+var RX_MARCA = /&lt;(\/?)(b|i|u|gg|g|pq|vermelho|dourado|azul|verde|roxo|branco|preto|todos)&gt;/gi;
+var RX_MARCA_CRUA = /<\/?(b|i|u|gg|g|pq|vermelho|dourado|azul|verde|roxo|branco|preto|todos)>/gi;
 function trocaMarca(_, f, t) {
   t = t.toLowerCase();
   if (t === "b" || t === "i" || t === "u") return "<" + f + t + ">";
-  var el = "vermelho dourado azul verde roxo branco preto".indexOf(t) >= 0 ? "font" : t === "pq" ? "small" : "big";
+  var el = "vermelho dourado azul verde roxo branco preto todos".indexOf(t) >= 0 ? "font" : t === "pq" ? "small" : "big";
   return f ? "</" + el + ">" : "<" + el + " class=\"m-" + t + "\">";
 }
 </script>
@@ -441,7 +442,7 @@ function htmlSlide(s, curto) {
   const linhas = esc(s.texto).split('\n').map((l, i) => {
     const num = i === 0 && s.numerado ? /^\s*(\d+)\.\s+/.exec(l) : null;
     if (num) return (cfg.mostrarRotulos === false ? '' : `<span class="quem">${num[1]}.</span> `) + l.slice(num[0].length);
-    const m = /^\s*([PTLCD])\.\s+/.exec(l), antes = povo;
+    const m = (s.salmista ? /^\s*([PTLCDS])\.\s+/ : /^\s*([PTLCD])\.\s+/).exec(l), antes = povo;
     let quem = '';
     if (m) { povo = m[1] === 'T'; if (cfg.mostrarRotulos !== false) quem = `<span class="quem${povo ? ' povo' : ''}">${m[1]}.</span> `; l = l.slice(m[0].length); }
     else if (/^\s*(—|R\.)/.test(l)) povo = true;
