@@ -5,6 +5,9 @@
  * A versão mais nova fica em cima. Ao gerar uma versão nova, acrescente a entrada dela aqui.
  */
 const NOVIDADES = [
+  { versao: '1.9.34', data: '2026-12-25', itens: [
+    '💝 Campanha sem a meta no telão: quando a Secretaria escolhe "🚫 Não mostrar a meta" no Mostrador da meta, o slide da campanha mostra só o cartaz, o título e o QR do Pix (maior, no meio), sem barra, percentual nem valores. No agradecimento, sai só a mensagem de gratidão.',
+  ] },
   { versao: '1.9.33', data: '2026-12-22', itens: [
     '🙋 Saudação e Mistério da Fé reconhecidos no folheto (pedido do Luciano): no item "Saudação" que veio do folheto aparece a fórmula usada (ex.: 📖 Saudação B · p. 430). No item da Oração Eucarística, o Mistério da Fé mostra "Como está no texto (veio a 2ª)" quando o texto traz uma aclamação só. A 💡 Dica (fitilhos) também mostra a saudação, com a página quando for de C a H ou a do bispo, e a aclamação do Mistério da Fé. Vale para os roteiros já carregados; a escolha feita à mão continua valendo.',
     '✝ 🙇 Gesto no Creio, como no Holyrics: o telão mostra em vermelho, em letra menor, "(todos se inclinam até as palavras «e se fez homem»)" no Niceno-Constantinopolitano (no Natal e na Anunciação, "todos se ajoelham") e "(todos se inclinam até as palavras «Virgem Maria»)" no Símbolo dos Apóstolos. A chavinha 🙇 Gesto, no item do Creio, tira e põe a rubrica. O Símbolo dos Apóstolos ficou com o texto que a paróquia usava no Holyrics.',

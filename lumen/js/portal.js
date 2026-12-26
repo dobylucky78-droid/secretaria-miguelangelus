@@ -992,7 +992,9 @@ function pastoraisSiteCP(d) {
     .sort((a, b) => (a.ini + (a.hora || '')).localeCompare(b.ini + (b.hora || '')))
     .slice(0, 400)
     .map(e => ({ pastoral: e.pastoral, titulo: String(e.titulo || '').slice(0, 120), ini: e.ini, fim: e.fim && e.fim !== e.ini ? e.fim : '', hora: e.hora || '', local: String(e.local || '').slice(0, 120) }));
-  return { pastorais, agendaAberta: aberta, eventos };
+  // (23/12/2026, noite) quantos dias antes os 📢 avisos automáticos entram: o Press usa o mesmo para os cartazes da agenda
+  const dias = Math.max(1, Math.min(120, +cfgAvisosCP().dias || 21));
+  return { pastorais, agendaAberta: aberta, eventos, diasAvisos: dias };
 }
 async function publicarPastoraisSiteCP() {
   if (!nuvemSiteCP() || !CP.dados?.pastorais) return false;

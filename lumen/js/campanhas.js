@@ -44,7 +44,10 @@ function andamentoTexto(c, comValores = true) {
 // "💝 CAMPANHA" no alto e o QR do Pix com moldura dourada e a legenda "💠 DOE PELO PIX".
 // A arte à esquerda; à direita o título e, lado a lado, o mostrador da meta (barra, termômetro, círculo, tijolos ou
 // coração — a Secretaria escolhe) e o QR do Pix com a chave.
-const MOSTRADORES = { barra: '▬ Barra', termometro: '🌡 Termômetro', circulo: '◯ Círculo', tijolos: '🧱 Tijolos', coracao: '❤ Coração' };
+const MOSTRADORES = { barra: '▬ Barra', termometro: '🌡 Termômetro', circulo: '◯ Círculo', tijolos: '🧱 Tijolos', coracao: '❤ Coração', nenhum: '🚫 Não mostrar a meta' };
+// (25/12/2026) "Não mostrar a meta": no telão e no site ficam só o cartaz e o QR do Pix (sem percentual nem valores);
+// a meta e o arrecadado continuam guardados só para a Secretaria acompanhar.
+const semMeta = c => c?.mostrador === 'nenhum';
 const CAMP_CORES = { fundo1: '#4a1029', fundo2: '#1c0610', faixa: '#f2b631', faixaTxt: '#2a0714', ouro: '#f2b631', txt: '#ffffff', vazio: 'rgba(255,255,255,.16)', coracao: '#e2445c' };
 
 function caminhoCaixa(g, x, y, w, h, r) {
@@ -166,7 +169,8 @@ async function imagemCampanha(c) {
   const cx = xT + lT / 2, p = pctCampanha(c);
   g.textAlign = 'center';
   let y = topo;
-  if (agradece) { y += 80; g.font = `800 80px ${FONTE}`; g.fillStyle = C.ouro; g.fillText('🙏 Muito obrigado!', cx, y); y += 20; }
+  // sem a meta, o agradecimento fica no meio da altura
+  if (agradece) { y += semMeta(c) ? 320 : 80; g.font = `800 80px ${FONTE}`; g.fillStyle = C.ouro; g.fillText('🙏 Muito obrigado!', cx, y); y += 20; }
   // título (até 2 linhas) e descrição (1 linha com QR, 2 sem)
   let f = agradece ? 52 : 64;
   g.font = `800 ${f}px ${FONTE}`;
@@ -174,7 +178,7 @@ async function imagemCampanha(c) {
   while ((ls.length > 2 || ls.some(l => g.measureText(l).width > lT)) && f > 34) { f *= .92; g.font = `800 ${f}px ${FONTE}`; ls = linhasCanvas(g, c.titulo || '', lT); }
   g.fillStyle = C.txt;
   for (const l of ls.slice(0, 2)) { y += f; g.fillText(l, cx, y); y += f * .14; }
-  const desc = agradece ? (p >= 100 ? 'Meta atingida! A todos que ajudaram, a nossa gratidão.' : 'A todos que ajudaram, a nossa gratidão. Deus abençoe!') : (c.descricao || '');
+  const desc = agradece ? (p >= 100 && !semMeta(c) ? 'Meta atingida! A todos que ajudaram, a nossa gratidão.' : 'A todos que ajudaram, a nossa gratidão. Deus abençoe!') : (c.descricao || '');
   if (desc) {
     const fd = Math.round(Math.max(26, f * .48));
     g.font = `400 ${fd}px ${FONTE}`; g.fillStyle = 'rgba(255,255,255,.85)';
@@ -182,7 +186,8 @@ async function imagemCampanha(c) {
   }
   y += 30;
   // linha de baixo: o mostrador | o QR do Pix
-  const valores = c.mostrarValores && (c.meta > 0 || c.obtido > 0) ? (c.meta > 0 ? `${dinheiro(c.obtido)} de ${dinheiro(c.meta)}` : `${dinheiro(c.obtido)} arrecadados`) : '';
+  const sem = semMeta(c);
+  const valores = !sem && c.mostrarValores && (c.meta > 0 || c.obtido > 0) ? (c.meta > 0 ? `${dinheiro(c.obtido)} de ${dinheiro(c.meta)}` : `${dinheiro(c.obtido)} arrecadados`) : '';
   const altVal = valores ? 56 : 0, hLinha = fundoY - y;
   let xm = xT, wm = lT;
   if (qr) {
@@ -190,8 +195,9 @@ async function imagemCampanha(c) {
     g.font = `600 30px ${FONTE}`;
     const chaves = c.chave ? linhasCanvas(g, c.chave, Math.min(lT * .55, 560)).slice(0, 2) : [];
     const leg = 58, embaixo = 14 + chaves.length * 38 + 34;
-    const lado = Math.max(260, Math.min(560, hLinha - leg - embaixo - 20, lT * .55));
-    const larg = Math.max(lado, 420), xq = xT + lT - larg / 2 - 10, yq = y + leg + (hLinha - leg - embaixo - lado) / 2;
+    // sem a meta, o QR fica sozinho, no meio, e pode ser maior
+    const lado = Math.max(260, Math.min(sem ? 640 : 560, hLinha - leg - embaixo - 20, lT * (sem ? .9 : .55)));
+    const larg = Math.max(lado, 420), xq = sem ? cx : xT + lT - larg / 2 - 10, yq = y + leg + (hLinha - leg - embaixo - lado) / 2;
     g.font = `800 46px ${FONTE}`; g.fillStyle = C.ouro; g.fillText('💠 DOE PELO PIX', xq, yq - 18);
     const B = 16;
     g.save(); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 24;
@@ -209,6 +215,7 @@ async function imagemCampanha(c) {
   } else if (!agradece && c.chave) {
     g.font = `600 36px ${FONTE}`; g.fillStyle = C.txt; g.fillText('💠 Chave Pix: ' + c.chave, cx, fundoY - 10);
   }
+  if (sem) return cv.toDataURL('image/png');
   const hm = hLinha - altVal - (qr || agradece || !c.chave ? 0 : 60);
   const tipo = MOSTRADORES[c.mostrador] ? c.mostrador : 'barra';
   const mw = Math.min(wm, qr ? wm : 900), mx = xm + (wm - mw) / 2;
@@ -329,7 +336,8 @@ function atualizarFormCp() {
   if (d.meta > 0) $('#cpfPct').value = Math.floor(pctCampanha(d));
   const p = pctCampanha(d);
   $('#cpfBarra').style.width = Math.min(100, p) + '%';
-  $('#cpfPctTxt').textContent = andamentoTexto(d, d.mostrarValores);
+  $('#cpfPctTxt').textContent = andamentoTexto(d, d.mostrarValores) + (semMeta(d) ? ' (só para a Secretaria: no telão e no site, só o cartaz e o QR)' : '');
+  $('#cpfMostrarValores').disabled = semMeta(d);
   $('#cpfArte').innerHTML = Camp.arte ? `<img src="${Camp.arte}" alt="arte">` : 'sem arte';
   $('#cpfArteTirar').hidden = !Camp.arte;
   $('#cpfQr').innerHTML = Camp.qr ? `<img src="${Camp.qr}" alt="QR do Pix">` : 'sem QR do Pix';
@@ -613,7 +621,7 @@ function slideDaCampanha(c) {
       }
     }).catch(() => { delete Camp.gerando[k]; });
   }
-  return { texto: `${c.titulo}\n${andamentoTexto(c, !!c.mostrarValores)}`, rodape: 'Campanha', semCantos: true };
+  return { texto: semMeta(c) ? c.titulo : `${c.titulo}\n${andamentoTexto(c, !!c.mostrarValores)}`, rodape: 'Campanha', semCantos: true };
 }
 
 function slidesCampanhas(item) { return campanhasDoItem(item).map(slideDaCampanha); }

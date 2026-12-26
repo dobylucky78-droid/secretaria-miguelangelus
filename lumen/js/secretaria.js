@@ -11,6 +11,10 @@
 // VERSAO_SECRETARIA fica no <head> do index.html (o splash usa antes deste arquivo carregar)
 
 const NOVIDADES_SECRETARIA = [
+  { versao: '1.9.5', data: '2026-12-25', itens: [
+    '💝 Não mostrar a meta: em 💝 Campanhas, no Mostrador da meta, a opção "🚫 Não mostrar a meta" deixa no telão e no site só o cartaz e o QR do Pix (sem barra, percentual nem valores). A meta e o arrecadado continuam aqui na Secretaria, na lista e no histórico, para vocês acompanharem.',
+    '📢 Site da paróquia: os cartazes da agenda no site (Clara Press) passam a entrar com a mesma antecedência dos 📢 avisos automáticos (os "dias antes" escolhidos aqui).',
+  ] },
   { versao: '1.9.4', data: '2026-12-23', itens: [
     '⬆ Atualizar o portal com o acesso vencido: se o Google tiver derrubado a permissão da conta do portal, o botão ⬆ Atualizar o portal (⚙ Ajustes › 🌐 Portal) abre o navegador para você escolher a conta dona do portal e clicar em Permitir, e depois põe o código novo no mesmo portal (o link e os dados continuam os mesmos). Se escolher outra conta, a Secretaria avisa e não mexe em nada. Não use 🌐 Criar o portal para isso: ele faz um portal novo, com outro link.',
   ] },
